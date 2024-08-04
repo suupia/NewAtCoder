@@ -148,6 +148,10 @@ executables:
   g-exe:
     source-dirs: "g"
     main:                Main.hs
+    
+  re-exe:
+    source-dirs: "d"
+    main:                re.hs
 
 # tests:
 #   stack-sample-test:

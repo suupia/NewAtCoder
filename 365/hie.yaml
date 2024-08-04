@@ -20,3 +20,6 @@ cradle:
 
     - path: "./g/Main.hs"
       component: "stack-sample:exe:g-exe"
+
+    - path: "./d/re.hs"
+      component: "stack-sample:exe:re-exe"
