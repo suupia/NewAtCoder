@@ -11,6 +11,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TupleSections #-}
 {-# LANGUAGE TypeApplications #-}
+{-# LANGUAGE CPP, TemplateHaskell #-}
 {-# HLINT ignore "Unused LANGUAGE pragma" #-}
 {-# OPTIONS_GHC -Wno-unused-imports -Wno-unused-top-binds -Wno-dodgy-imports -Wno-orphans -Wno-unrecognised-pragmas #-}
 
@@ -70,10 +71,9 @@ import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
 -- }}}
 
-
-main :: IO ()
-main = do
+main = do 
   n <- getInt
+  let !_ = dbg n
   print n
   
 
@@ -264,6 +264,7 @@ instance (ReadBS a1, ReadBS a2, ReadBS a3) => ReadBS (a1, a2, a3) where
 auto :: (ReadBS a) => IO a
 auto = convertBS <$> BS.getLine
 
+
 {-- Tuple --}
 
 instance (Num a) => Num (a, a) where
@@ -295,11 +296,34 @@ rotateLeft :: (Num a) => (b, a) -> (a, b)
 rotateLeft (h, w) = (-w, h)
 {-# INLINE rotateLeft #-}
 
+{-- Run Length --}
+
+rle :: Eq a => [a] -> [(a, Int)]
+rle = map (\x -> (head x, length x)) . group
+
+rleOn :: Eq b => (a -> b) -> [a] -> [(a, Int)]
+rleOn f = map (\g -> (head g, length g)) . groupOn f
+
+rleBS :: BS.ByteString -> [(Char, Int)]
+rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
+
 -- {{{ Debugging
-dbg :: (Show a) => a -> ()
-dbg = case getDebugEnv of
-  Just _ -> (`traceShow` ())
-  Nothing -> const ()
+#ifndef ATCODER
+dbg :: Show a => a -> ()
+dbg !x = let !_ = traceShow x () in ()
+
+dbgAssert :: Bool -> a -> a
+dbgAssert False !x = error "assertion failed!"
+dbgAssert True !x = x
+
+#else
+dbg :: Show a => a -> ()
+dbg !_ = ()
+
+dbgAssert :: Bool -> a -> a
+dbgAssert = flip const
+
+#endif
 
 getDebugEnv :: Maybe String
 getDebugEnv = unsafePerformIO (lookupEnv "DEBUG")
