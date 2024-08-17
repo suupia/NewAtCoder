@@ -20,3 +20,6 @@ cradle:
 
     - path: "./g/Main.hs"
       component: "stack-sample:exe:g-exe"
+
+    - path: "./d_oceajigger/Main.hs"
+      component: "stack-sample:exe:d_oceajigger-exe"
