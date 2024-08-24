@@ -1,0 +1,113 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Hello World",
+            "type": "shell",
+            "command": "echo",
+            "args": [
+                "Hello"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        // [WIndows] AtCoder
+        {
+            "label": "Test scripts for Atcoder",
+            "type": "shell",
+            "command": "${workspaceFolder}\\ABC\\powershell\\task_oj_test.ps1",
+            "args": [
+                "${fileDirname}\\${fileBasename}",
+                "false"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Submit scripts for Atcoder",
+            "type": "shell",
+            "command": "${workspaceFolder}\\ABC\\powershell\\task_oj_test.ps1",
+            "args": [
+                "${fileDirname}\\${fileBasename}",
+                "true"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Generate random inputs",
+            "type": "shell",
+            "command": "${workspaceFolder}\\ABC\\powershell\\task_generate_input.ps1",
+            "args": [
+                "${fileDirname}\\${fileBasename}"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Generate outputs",
+            "type": "shell",
+            "command": "${workspaceFolder}\\ABC\\powershell\\task_generate_output.ps1",
+            "args": [
+                "${fileDirname}\\${fileBasename}"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Start Random Test",
+            "type": "shell",
+            "command": "${workspaceFolder}\\ABC\\powershell\\task_random_test.ps1",
+            "args": [
+                "${fileDirname}\\${fileBasename}"
+            ],
+            "problemMatcher": []
+        },
+        // [Mac] AtCoder
+        {
+            "label": "[Mac] Test scripts for Atcoder",
+            "type": "shell",
+            "command": "${workspaceFolder}/ABC/zsh/task_oj_test.zsh",
+            "args": [
+                "${fileDirname}/${fileBasename}",
+                "false"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "[Mac] Submit scripts for Atcoder",
+            "type": "shell",
+            "command": "${workspaceFolder}/ABC/zsh/task_oj_test.zsh",
+            "args": [
+                "${fileDirname}/${fileBasename}",
+                "true"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "[Mac] Generate random inputs",
+            "type": "shell",
+            "command": "${workspaceFolder}/ABC/powershell/task_generate_input.ps1", // Not maked zsh file
+            "args": [
+                "${fileDirname}/${fileBasename}"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "[Mac] Generate outputs",
+            "type": "shell",
+            "command": "${workspaceFolder}/ABC/powershell/task_generate_output.ps1", // Not maked zsh file
+            "args": [
+                "${fileDirname}/${fileBasename}"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "[Mac] Start Random Test",
+            "type": "shell",
+            "command": "${workspaceFolder}/ABC/powershell/task_random_test.ps1", // Not maked zsh file
+            "args": [
+                "${fileDirname}/${fileBasename}"
+            ],
+            "problemMatcher": []
+        },
+    ]
+}

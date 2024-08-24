@@ -1,0 +1,286 @@
+{
+	// Place your snippets for cpp here. Each snippet is defined under a snippet name and has a prefix, body and 
+	// description. The prefix is what is used to trigger the snippet and the body will be expanded and inserted. Possible variables are:
+	// $1, $2 for tab stops, $0 for the final cursor position, and ${1:label}, ${2:another} for placeholders. Placeholders with the 
+	// same ids are connected.
+	// Example:
+	// "Print to console": {
+	// 	"prefix": "log",
+	// 	"body": [
+	// 		"console.log('$1');",
+	// 		"$2"
+	// 	],
+	// 	"description": "Log output to console"
+	// }
+
+  "atcoder": {
+    "prefix": "atcoder",
+    "body": [
+      "#include <stdio.h>"
+      "#include <stdlib.h>"
+      "#include <bits/stdc++.h>"
+      "#include <atcoder/all>"
+      "#define rng(i,a,b) for(int i=int(a);i<int(b);i++)"
+      "#define rep(i,b) rng(i,0,b)"
+      "using namespace std;"
+      "using namespace atcoder;"
+      "using ll = long long;"
+      "using P = pair<int, int>;"
+      "using Pos = array<int, 2>;"
+      "using mint = modint998244353;"
+      "const int INF = 1<<30;"
+      "const ll INFL = 1LL<<60;"
+      "const int nill = -1;"
+      "",
+      "int main() {",
+      "    $0",
+      "    ",
+      "    return 0;",
+      "}"
+    ],
+    "description": "AtCoder C++ Template"
+  }
+  "bitsearch": {
+      "prefix": "bitsearch",
+      "body": [
+          "vector<ll> temp(int n) {",
+          "    vector<ll> res;",
+          "    for(int bit = 0; bit < (1<<n); bit++){",
+          "        ll x = 0;",
+          "        for(int i = n-1; i >= 0; i--){",
+          "            if(bit & (1<<i)){",
+          "                x *= 10;",
+          "                x += i;",
+          "            }",
+          "        }",
+          "        res.push_back(x);",
+          "    }",
+          "    return res;",
+          "}"
+      ],
+      "description": "Generates a function for bitsearch in C++"
+  },
+  "base_n_array": {
+    "prefix": "base_n_array",
+    "body": [
+        "vector<int> base_n_array(int val, int n, int digit) {",
+        "    vector<int> nums;",
+        "    int v = val;",
+        "    for(int i = 0; i < digit; i++){",
+        "        nums.push_back(v % n);",
+        "        v /= n;",
+        "    }",
+        "    ranges::reverse(nums);",
+        "    return nums;",
+        "}"
+    ],
+    "description": "Generates a function to convert an integer to base-n representation."
+  },
+  "is_square": {
+    "prefix": "is_square",
+    "body": [
+        "bool is_square(ll n) {",
+        "    ll d = (ll)sqrt(n) - 1;",
+        "    while (d * d < n) ++d;",
+        "    return d * d == n;",
+        "}"
+    ],
+    "description": "Check if a number is a perfect square."
+  },
+  "eratosthenes": {
+    "prefix": "eratosthenes",
+    "body": [
+      "vector<ll> eratosthenes(const ll n)",
+      "{",
+      "    vector<bool> is_prime(n + 1, true);",
+      "    vector<ll> primes;",
+      "    for (ll i = 2; i <= n; i++)",
+      "    {",
+      "        if (is_prime[i])",
+      "        {",
+      "            for (int j = 2 * i; j <= n; j += i)",
+      "            {",
+      "                is_prime[j] = false;",
+      "            }",
+      "            primes.emplace_back(i);",
+      "        }",
+      "    }",
+      "    return primes;",
+      "}"
+    ],
+    "description": "Generate a list of prime numbers using the Sieve of Eratosthenes algorithm."
+  },
+  "run_length_encoding": {
+    "prefix": "run_length_encoding",
+    "body": [
+        "// Precondition: No number appears in str",
+        "// O(N): N = |str|",
+        "vector<pair<char, int>> run_length_encoding(const string& str) {",
+        "    int n = (int)str.size();",
+        "    vector<pair<char, int>> res;",
+        "    int i = 0;",
+        "    while(true){",
+        "        int j = i;",
+        "        while(j < n && str[j] == str[i]) j++;",
+        "        res.emplace_back(str[j-1], j - i);",
+        "        if(j == n) break;",
+        "        i = j;",
+        "    }",
+        "    return res;",
+        "}",
+        "",
+        "// Precondition: No number appears in str",
+        "// O(N): N = |str|",
+        "string run_length_encoding_string(const string& str) {",
+        "    string res = \"\";",
+        "    for(auto p : run_length_encoding(str)) res.push_back(p.first);",
+        "    return res;",
+        "}",
+        "",
+        "// Precondition: No number appears in strq",
+        "// O(N): N = |str|",
+        "string run_length_decoding(const vector<pair<char, int>>& code) {",
+        "    string ret = \"\";",
+        "    for (auto p : code) {",
+        "        for (int i = 0; i < p.second; i++) {",
+        "            ret.push_back(p.first);",
+        "        }",
+        "    }",
+        "    return ret;",
+        "}"
+    ],
+    "description": "Run-Length Encoding and Decoding functions for strings."
+  },
+  "combination": {
+    "prefix": "combination",
+    "body": [
+        "// Precondition: n < mint::mod()",
+        "// O(n)",
+        "struct combination {",
+        "    vector<mint> fac, inv;",
+        "    combination(int n):fac(n+1),inv(n+1){",
+        "        assert(n < mint::mod());",
+        "        fac[0] = 1; inv[0] = 1;",
+        "        rng(i, 1, n+1)",
+        "        {",
+        "            fac[i] = fac[i - 1] * i;",
+        "            inv[i] = inv[i - 1] / i;",
+        "        }",
+        "    }",
+        "    mint operator()(int n, int k){",
+        "        if (k < 0 || k > n) return 0;",
+        "        return fac[n] * inv[k] * inv[n-k];",
+        "    }",
+        "};"
+    ],
+    "description": "Combination struct for mathematical combinations."
+  },
+  "gcd": {
+    "prefix": "gcd",
+    "body": [
+      "ll gcd(ll a, ll b) {",
+      "    return b ? gcd(b, a % b) : a;",
+      "}"
+    ],
+    "description": "GCD function for finding the greatest common divisor."
+  },
+  "lcm": {
+    "prefix": "lcm",
+    "body": [
+        "ll lcm(ll a, ll b) {",
+        "    return a / gcd(a, b) * b;",
+        "}"
+    ],
+    "description": "LCM function for finding the least common multiple."
+  },
+  "dfs_graph": {
+    "prefix": "dfs_graph",
+    "body": [
+    "namespace{"
+    "    vector<vector<int>> g;"
+    "    vector<int> dist;"
+    "}"
+    "void dfs(int pos, int parent = -INF, int depth = 0){"
+    "    dist[pos] = depth;"
+    "    for(int np: g[pos]){"
+    "        if(np == parent) continue;"
+    "        if(dist[np] != INF) continue;"
+    "        dfs(np,pos);"
+    "    }"
+    "}"
+    ],
+    "description": "DFS on Graph"
+  },
+  "bfs_graph": {
+    "prefix": "bfs_graph",
+    "body": [
+    "namespace{"
+    "    vector<vector<int>> g;"
+    "    vector<int> dist;"
+    "}"
+    "void bfs(int pos){"
+    "    queue<int> que;"
+    "    // init process"
+    "    dist[pos] = 0;"
+    "    que.push(pos); // push"
+    "    while(!que.empty()){"
+    "        int p = que.front(); que.pop();"
+    "        for(int np: g[p]){"
+    "            if(dist[np] != INF) continue;"
+    "            // update process"
+    "            dist[np] = dist[p] + 1;"
+    "            que.push(np); // push"
+    "        }"
+    "    }"
+    "}"
+    ],
+    "description": "BFS on Graph"
+  },
+  "bfs_grid": {
+    "prefix": "bfs_grid",
+    "body": [
+    "namespace{"
+    "    int h, w;"
+    "    vector<vector<int>> dist;"
+    "}"
+    "vector<array<int,2>> dir4 = {{-1,0},{0,1},{1,0},{0,-1}};"
+    "vector<array<int,2>> dir8 = {{-1,0},{-1,1},{0,1},{1,1},{1,0},{1,-1},{0,-1},{-1,-1}};"
+    "const vector<Pos> around(Pos pos){"
+    "    vector<Pos> res;"
+    "    for(auto dir: ${1:dir4}){"
+    "        res.push_back({pos[0]+dir[0], pos[1]+dir[1]});"
+    "    }"
+    "    return res;"
+    "} "
+    "void bfs(Pos pos){"
+    "    queue<Pos> que;"
+    "    // init process"
+    "    dist[pos[0]][pos[1]] = 0;"
+    "    que.push(pos); // push"
+    "    while(!que.empty()){"
+    "        Pos p = que.front(); que.pop();"
+    "        for(Pos np: around(p)){"
+    "            if(pos[0] < 0 || pos[0] >= h || pos[1] < 0 || pos[1] >= w) continue;"
+    "            ${2:available check}"
+    "            if(dist[np[0]][np[1]] != INF) continue;"
+    "            // update process"
+    "            dist[np[0]][np[1]] = dist[p[0]][p[1]] + 1;"
+    "            que.push(np); // push"
+    "        }"
+    "    }"
+    "}"
+    ],
+    "description": "BFS on Grid"
+  },
+  "chmin_and_chmax": {
+    "prefix": "chmin_and_chmax",
+    "body": [
+        "template<class T> inline bool chmin(T& a, T b) { if (a > b) { a = b; return true; } return false; }",
+        "template<class T> inline bool chmax(T& a, T b) { if (a < b) { a = b; return true; } return false; }"
+        "$0"
+    ],
+    "description": "Check and minimize or maximize a value"
+  }
+
+
+}

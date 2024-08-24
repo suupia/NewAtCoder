@@ -1,0 +1,1 @@
+main = getLine >>= (\[a, b, c] -> print $ floor $ (a + b + c) / 3) . map read . words

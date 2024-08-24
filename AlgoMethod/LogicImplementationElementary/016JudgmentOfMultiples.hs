@@ -1,0 +1,1 @@
+main = getLine >>= (\[a,b] -> if a `mod` b == 0 then putStrLn "Yes" else putStrLn "No"). map read . words
