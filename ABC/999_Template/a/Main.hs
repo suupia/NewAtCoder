@@ -296,6 +296,17 @@ rotateLeft :: (Num a) => (b, a) -> (a, b)
 rotateLeft (h, w) = (-w, h)
 {-# INLINE rotateLeft #-}
 
+
+{-- MArray --}
+-- 配列内の2つの要素を入れ替える関数
+swapArray :: (MArray a e m, Ix i) => a i e -> i -> i -> m ()
+swapArray as i j = do
+  a <- readArray as i
+  b <- readArray as j
+  writeArray as j $! a
+  writeArray as i $! b
+{-# INLINE swapArray #-}
+
 {-- Run Length --}
 
 rle :: Eq a => [a] -> [(a, Int)]
