@@ -1,0 +1,1 @@
+main = (readLn :: IO Int) >>= putStrLn . (\n -> if n `mod` 15 == 0 then "Yes" else show n)

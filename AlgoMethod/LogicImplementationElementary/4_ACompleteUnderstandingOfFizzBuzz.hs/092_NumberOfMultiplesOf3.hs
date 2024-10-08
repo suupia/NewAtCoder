@@ -1,0 +1,1 @@
+main = (readLn :: IO Int) >>= print . flip div 3
