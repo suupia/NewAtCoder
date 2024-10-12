@@ -68,15 +68,27 @@ import GHC.IO (unsafePerformIO)
 import System.Environment (lookupEnv)
 import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
+import GHC.Generics (URec(UAddr))
 -- }}}
 
 
 main :: IO ()
 main = do
-  n <- getInt
-  print n
-  
+  [n, q] <- getInts
+  s <- listArray @UArray (0, n-1) <$> getLine
+  qs <- replicateM q getInts
 
+  let step acc x = do
+        case x of
+          [1, x] -> return (acc + x)
+          [2, x] -> do
+            putStrLn [s ! ((x - 1 - acc) `mod` n)]
+            return acc
+  
+  foldM_ step 0 qs
+
+      
+  
 {-- IO --}
 
 yn :: Bool -> String
