@@ -69,13 +69,18 @@ import GHC.IO (unsafePerformIO)
 import System.Environment (lookupEnv)
 import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
+import Debug.Trace
 -- }}}
 
-main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
-  
+main :: IO ()
+main = do
+  n <- readLn :: IO Integer
+  let limit = floor . sqrt $ (2 * fromIntegral n :: Double)  -- C++の i*i <= 2*n に対応
+      ans = 2 * length [(x, y) | x <- [1 .. limit], 
+                                 let y = 2 * n `div` x,  -- C++の y = 2*n / x に対応
+                                 2 * n `mod` x == 0,      -- C++の 2*n % i == 0 に対応
+                                 (x `xor` y) .&. 1 == 1]  -- 偶奇が異なるかの判定
+  print ans
 
 {-- IO --}
 
