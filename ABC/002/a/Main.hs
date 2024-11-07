@@ -71,14 +71,7 @@ import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
 -- }}}
 
-main :: IO ()
-main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
-  
-
-{-- IO --}
+-- {{{ IO
 
 yn :: Bool -> String
 yn = bool "No" "Yes"
@@ -157,7 +150,9 @@ printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (elem
     ((_, w1), (_, w2)) = bounds grid
     w = w2 + 1 - w1
 
-{-- auto --}
+-- }}}
+
+-- {{{ auto
 -- | Read from a space-delimited `ByteString`.
 class ReadBS a where
   {-# INLINE convertBS #-}
@@ -265,16 +260,7 @@ instance (ReadBS a1, ReadBS a2, ReadBS a3) => ReadBS (a1, a2, a3) where
 auto :: (ReadBS a) => IO a
 auto = convertBS <$> BS.getLine
 
-
-{-- Run Length --}
-rle :: Eq a => [a] -> [(a, Int)]
-rle = map (\x -> (head x, length x)) . group
-
-rleOn :: Eq b => (a -> b) -> [a] -> [(a, Int)]
-rleOn f = map (\g -> (head g, length g)) . groupOn f
-
-rleBS :: BS.ByteString -> [(Char, Int)]
-rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
+-- }}}
 
 -- {{{ Debugging
 #ifndef ATCODER
@@ -286,5 +272,22 @@ dbg :: (Show a) => a -> ()
 dbg = const ()
 
 #endif
-
 -- }}}
+
+
+{-- Run Length --}
+rle :: Eq a => [a] -> [(a, Int)]
+rle = map (\x -> (head x, length x)) . group
+
+rleOn :: Eq b => (a -> b) -> [a] -> [(a, Int)]
+rleOn f = map (\g -> (head g, length g)) . groupOn f
+
+rleBS :: BS.ByteString -> [(Char, Int)]
+rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
+
+
+main :: IO ()
+main = do 
+  n <- getInt
+  let !_ = dbg n
+  print n
