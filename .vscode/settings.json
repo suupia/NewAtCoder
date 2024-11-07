@@ -54,5 +54,19 @@
         "variant": "cpp",
         "vector": "cpp",
         "algorithm": "cpp"
+    },
+
+    // Explicit Folding
+    "editor.foldingStrategy": "auto",
+    "editor.defaultFoldingRangeProvider": "zokugun.explicit-folding",
+    "[haskell]": {
+        "explicitFolding.rules": [
+            {
+                "begin": "-- {{{",
+                "end": "-- }}}",
+                "autoFold": true
+            }
+        ],
+        "explicitFolding.autoFold": "all"
     }
 }

@@ -45,7 +45,7 @@ import Data.IORef
 import Data.IntMap.Strict qualified as IM
 import Data.IntPSQ qualified as IntPSQ
 import Data.IntSet qualified as IS
-import Data.List
+import qualified Data.List
 import Data.List.Extra hiding ((!?))
 import Data.Map.Strict qualified as Map
 import Data.Maybe
@@ -71,13 +71,7 @@ import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
 -- }}}
 
-main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
-  
-
-{-- IO --}
+-- {{{ IO
 
 yn :: Bool -> String
 yn = bool "No" "Yes"
@@ -156,7 +150,9 @@ printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (elem
     ((_, w1), (_, w2)) = bounds grid
     w = w2 + 1 - w1
 
-{-- auto --}
+-- }}}
+
+-- {{{ auto
 -- | Read from a space-delimited `ByteString`.
 class ReadBS a where
   {-# INLINE convertBS #-}
@@ -264,51 +260,22 @@ instance (ReadBS a1, ReadBS a2, ReadBS a3) => ReadBS (a1, a2, a3) where
 auto :: (ReadBS a) => IO a
 auto = convertBS <$> BS.getLine
 
+-- }}}
 
-{-- Tuple --}
+-- {{{ Debugging
+#ifndef ATCODER
+dbg :: Show a => a -> ()
+dbg !x = let !_ = traceShow x () in ()
 
-instance (Num a) => Num (a, a) where
-  (x1, x2) + (y1, y2) = (x1 + y1, x2 + y2)
-  (x1, x2) - (y1, y2) = (x1 - y1, x2 - y2)
-  (x1, x2) * (y1, y2) = (x1 * y1, x2 * y2)
-  negate (x1, x2) = (negate x1, negate x2)
-  abs (x1, x2) = (abs x1, abs x2)
-  signum (x1, x2) = (signum x1, signum x2)
-  fromInteger n = (fromInteger n, fromInteger n)
+#else
+dbg :: (Show a) => a -> ()
+dbg = const ()
 
-filterOnFst :: (a -> Bool) -> [(a, b)] -> [(a, b)]
-filterOnFst f = filter (f . fst)
+#endif
+-- }}}
 
-filterOnSnd :: (b -> Bool) -> [(a, b)] -> [(a, b)]
-filterOnSnd f = filter (f . snd)
-
-findOnFst :: (Foldable t) => (b1 -> Bool) -> t (b1, b2) -> Maybe (b1, b2)
-findOnFst f = find (f . fst)
-
-findOnSnd :: (Foldable t) => (b -> Bool) -> t (a, b) -> Maybe (a, b)
-findOnSnd f = find (f . snd)
-
-rotateRight :: (Num b) => (b, a) -> (a, b)
-rotateRight (h, w) = (w, -h)
-{-# INLINE rotateRight #-}
-
-rotateLeft :: (Num a) => (b, a) -> (a, b)
-rotateLeft (h, w) = (-w, h)
-{-# INLINE rotateLeft #-}
-
-
-{-- MArray --}
--- 配列内の2つの要素を入れ替える関数
-swapArray :: (MArray a e m, Ix i) => a i e -> i -> i -> m ()
-swapArray as i j = do
-  a <- readArray as i
-  b <- readArray as j
-  writeArray as j $! a
-  writeArray as i $! b
-{-# INLINE swapArray #-}
 
 {-- Run Length --}
-
 rle :: Eq a => [a] -> [(a, Int)]
 rle = map (\x -> (head x, length x)) . group
 
@@ -318,25 +285,9 @@ rleOn f = map (\g -> (head g, length g)) . groupOn f
 rleBS :: BS.ByteString -> [(Char, Int)]
 rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
 
--- {{{ Debugging
-#ifndef ATCODER
-dbg :: Show a => a -> ()
-dbg !x = let !_ = traceShow x () in ()
 
-dbgAssert :: Bool -> a -> a
-dbgAssert False !x = error "assertion failed!"
-dbgAssert True !x = x
-
-#else
-dbg :: Show a => a -> ()
-dbg !_ = ()
-
-dbgAssert :: Bool -> a -> a
-dbgAssert = flip const
-
-#endif
-
-getDebugEnv :: Maybe String
-getDebugEnv = unsafePerformIO (lookupEnv "DEBUG")
-{-# NOINLINE getDebugEnv #-}
--- }}}
+main :: IO ()
+main = do 
+  n <- getInt
+  let !_ = dbg n
+  print n
