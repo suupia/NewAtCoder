@@ -7,7 +7,6 @@ maintainer:          "example@example.com"
 copyright:           "2023 Author name here"
 
 extra-source-files:
-- README.md
 - CHANGELOG.md
 
 # Metadata used when publishing your package
@@ -121,33 +120,139 @@ ghc-options:
 #   source-dirs: src
 
 executables:
+  a-ans-exe:
+    source-dirs: "a"
+    main: Ans.hs
   a-exe:
     source-dirs: "a"
-    main:                Main.hs
+    main: Main.hs
+  a-oceajigger-exe:
+    source-dirs: "a"
+    main: Oceajigger.hs
+  a-re1-exe:
+    source-dirs: "a"
+    main: Re1.hs
+  a-re2-exe:
+    source-dirs: "a"
+    main: Re2.hs
+  a-re3-exe:
+    source-dirs: "a"
+    main: Re3.hs
 
+  b-ans-exe:
+    source-dirs: "b"
+    main: Ans.hs
   b-exe:
     source-dirs: "b"
-    main:                Main.hs
+    main: Main.hs
+  b-oceajigger-exe:
+    source-dirs: "b"
+    main: Oceajigger.hs
+  b-re1-exe:
+    source-dirs: "b"
+    main: Re1.hs
+  b-re2-exe:
+    source-dirs: "b"
+    main: Re2.hs
+  b-re3-exe:
+    source-dirs: "b"
+    main: Re3.hs
 
+  c-ans-exe:
+    source-dirs: "c"
+    main: Ans.hs
   c-exe:
     source-dirs: "c"
-    main:                Main.hs
+    main: Main.hs
+  c-oceajigger-exe:
+    source-dirs: "c"
+    main: Oceajigger.hs
+  c-re1-exe:
+    source-dirs: "c"
+    main: Re1.hs
+  c-re2-exe:
+    source-dirs: "c"
+    main: Re2.hs
+  c-re3-exe:
+    source-dirs: "c"
+    main: Re3.hs
 
+  d-ans-exe:
+    source-dirs: "d"
+    main: Ans.hs
   d-exe:
     source-dirs: "d"
-    main:                Main.hs
+    main: Main.hs
+  d-oceajigger-exe:
+    source-dirs: "d"
+    main: Oceajigger.hs
+  d-re1-exe:
+    source-dirs: "d"
+    main: Re1.hs
+  d-re2-exe:
+    source-dirs: "d"
+    main: Re2.hs
+  d-re3-exe:
+    source-dirs: "d"
+    main: Re3.hs
 
+  e-ans-exe:
+    source-dirs: "e"
+    main: Ans.hs
   e-exe:
     source-dirs: "e"
-    main:                Main.hs
+    main: Main.hs
+  e-oceajigger-exe:
+    source-dirs: "e"
+    main: Oceajigger.hs
+  e-re1-exe:
+    source-dirs: "e"
+    main: Re1.hs
+  e-re2-exe:
+    source-dirs: "e"
+    main: Re2.hs
+  e-re3-exe:
+    source-dirs: "e"
+    main: Re3.hs
 
+  f-ans-exe:
+    source-dirs: "f"
+    main: Ans.hs
   f-exe:
     source-dirs: "f"
-    main:                Main.hs
+    main: Main.hs
+  f-oceajigger-exe:
+    source-dirs: "f"
+    main: Oceajigger.hs
+  f-re1-exe:
+    source-dirs: "f"
+    main: Re1.hs
+  f-re2-exe:
+    source-dirs: "f"
+    main: Re2.hs
+  f-re3-exe:
+    source-dirs: "f"
+    main: Re3.hs
 
+  g-ans-exe:
+    source-dirs: "g"
+    main: Ans.hs
   g-exe:
     source-dirs: "g"
-    main:                Main.hs
+    main: Main.hs
+  g-oceajigger-exe:
+    source-dirs: "g"
+    main: Oceajigger.hs
+  g-re1-exe:
+    source-dirs: "g"
+    main: Re1.hs
+  g-re2-exe:
+    source-dirs: "g"
+    main: Re2.hs
+  g-re3-exe:
+    source-dirs: "g"
+    main: Re3.hs
+
 
 # tests:
 #   stack-sample-test:
