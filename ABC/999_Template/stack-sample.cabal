@@ -27,7 +27,9 @@ executable a-ans-exe
   other-modules:
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -120,7 +122,9 @@ executable a-exe
   other-modules:
       Ans
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -213,7 +217,9 @@ executable a-oceajigger-exe
   other-modules:
       Ans
       Main
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -307,7 +313,8 @@ executable a-re1-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -401,7 +408,8 @@ executable a-re2-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -495,7 +503,8 @@ executable a-re3-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -588,7 +597,9 @@ executable b-ans-exe
   other-modules:
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -681,7 +692,9 @@ executable b-exe
   other-modules:
       Ans
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -774,7 +787,9 @@ executable b-oceajigger-exe
   other-modules:
       Ans
       Main
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -868,7 +883,8 @@ executable b-re1-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -962,7 +978,8 @@ executable b-re2-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -1056,7 +1073,8 @@ executable b-re3-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -1719,7 +1737,9 @@ executable d-ans-exe
   other-modules:
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -1812,7 +1832,9 @@ executable d-exe
   other-modules:
       Ans
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -1905,7 +1927,9 @@ executable d-oceajigger-exe
   other-modules:
       Ans
       Main
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -1999,7 +2023,8 @@ executable d-re1-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2093,7 +2118,8 @@ executable d-re2-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2187,7 +2213,8 @@ executable d-re3-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2280,7 +2307,9 @@ executable e-ans-exe
   other-modules:
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2373,7 +2402,9 @@ executable e-exe
   other-modules:
       Ans
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2466,7 +2497,9 @@ executable e-oceajigger-exe
   other-modules:
       Ans
       Main
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2560,7 +2593,8 @@ executable e-re1-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2654,7 +2688,8 @@ executable e-re2-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2748,7 +2783,8 @@ executable e-re3-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2841,7 +2877,9 @@ executable f-ans-exe
   other-modules:
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -2934,7 +2972,9 @@ executable f-exe
   other-modules:
       Ans
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3027,7 +3067,9 @@ executable f-oceajigger-exe
   other-modules:
       Ans
       Main
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3121,7 +3163,8 @@ executable f-re1-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3215,7 +3258,8 @@ executable f-re2-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3309,7 +3353,8 @@ executable f-re3-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3402,7 +3447,9 @@ executable g-ans-exe
   other-modules:
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3495,7 +3542,9 @@ executable g-exe
   other-modules:
       Ans
       Oceajigger
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3588,7 +3637,9 @@ executable g-oceajigger-exe
   other-modules:
       Ans
       Main
-      Re
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3682,7 +3733,8 @@ executable g-re1-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3776,7 +3828,8 @@ executable g-re2-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -3870,7 +3923,8 @@ executable g-re3-exe
       Ans
       Main
       Oceajigger
-      Re
+      Re1
+      Re2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample

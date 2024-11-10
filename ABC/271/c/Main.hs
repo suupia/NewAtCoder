@@ -286,8 +286,17 @@ rleBS :: BS.ByteString -> [(Char, Int)]
 rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
 
 
+f [] = 0
+f [x] = if x == 1 then 1 else 0
+f [x, y] = if x + 1 == y then y else x
+f (x:y:as)
+  | x + 1 == y = f (y:as)
+  | length (x : y : as) == 2 = x
+  | length (x : y : as) == 3 = x+1
+  | otherwise = f (x + 1 : y : take (length as - 2) as)
+
 main :: IO ()
 main = do 
   n <- getInt
-  let !_ = dbg n
-  print n
+  as <- getIntegers
+  print $ f $ sort as

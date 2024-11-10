@@ -288,6 +288,10 @@ rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
 
 main :: IO ()
 main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
+  [n, q] <- getInts
+  las <- replicateM n getInts
+  sts <- replicateM q getTuple
+  let ass = listArray @Array (1, n) [listArray @Array (1, length xs - 1) (tail xs) | xs <- las]
+  forM_ sts $ \(s, t) -> do
+    let ans = ass ! s ! t
+    print ans

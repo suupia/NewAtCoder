@@ -69,6 +69,7 @@ import GHC.IO (unsafePerformIO)
 import System.Environment (lookupEnv)
 import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
+import Numeric (showHex)
 -- }}}
 
 -- {{{ IO
@@ -289,5 +290,7 @@ rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
 main :: IO ()
 main = do 
   n <- getInt
-  let !_ = dbg n
-  print n
+  let hex = showHex n ""
+  -- 1桁の時は0埋め
+  let hex' = upper $ if length hex == 2 then hex else '0' : hex
+  putStrLn hex'

@@ -69,6 +69,8 @@ import GHC.IO (unsafePerformIO)
 import System.Environment (lookupEnv)
 import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
+import Control.DeepSeq (deepseq)
+import Distribution.FieldGrammar (alaSet')
 -- }}}
 
 -- {{{ IO
@@ -275,19 +277,78 @@ dbg = const ()
 -- }}}
 
 
-{-- Run Length --}
-rle :: Eq a => [a] -> [(a, Int)]
-rle = map (\x -> (head x, length x)) . group
 
-rleOn :: Eq b => (a -> b) -> [a] -> [(a, Int)]
-rleOn f = map (\g -> (head g, length g)) . groupOn f
+{-- Data.Sequence --}
 
-rleBS :: BS.ByteString -> [(Char, Int)]
-rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
+pushFrontSeq :: a -> Seq a -> Seq a
+pushFrontSeq x xs = x <| xs
+{-# INLINE pushFrontSeq #-}
 
+pushBackSeq :: Seq a -> a -> Seq a
+pushBackSeq xs x = xs |> x
+{-# INLINE pushBackSeq #-}
+
+viewFrontSeq :: Seq a -> Maybe a
+viewFrontSeq Empty = Nothing
+viewFrontSeq (x :<| _) = Just x
+{-# INLINE viewFrontSeq #-}
+
+viewBackSeq :: Seq a -> Maybe a
+viewBackSeq Empty = Nothing
+viewBackSeq (_ :|> x) = Just x
+{-# INLINE viewBackSeq #-}
+
+popFrontSeq :: Seq a -> Maybe (a, Seq a)
+popFrontSeq Empty = Nothing
+popFrontSeq (x :<| xs) = Just (x, xs)
+{-# INLINE popFrontSeq #-}
+
+popBackSeq :: Seq b -> Maybe (Seq b, b)
+popBackSeq Empty = Nothing
+popBackSeq (xs :|> x) = Just (xs, x)
+{-# INLINE popBackSeq #-}
+
+headSeq :: Seq p -> p
+headSeq xs = case viewFrontSeq xs of
+  Just x -> x
+  Nothing -> error "empty sequence"
+{-# INLINE headSeq #-}
+
+lastSeq :: Seq p -> p
+lastSeq xs = case viewBackSeq xs of
+  Just x -> x
+  Nothing -> error "empty sequence"
+{-# INLINE lastSeq #-}
+
+
+-- 基本方針は、
+-- 重複がないように照準に並べ替えて、重複したものは後ろに寄せる
+-- データの管理は、Data.Sequenceを使う
+
+loop :: (Eq a, Num a) => a -> Seq a -> a
+loop acc deq
+  | Seq.length deq == 0 = acc
+  | headSeq deq == acc + 1 = do
+      let (_, deq') = fromJust $ popFrontSeq deq
+      loop (acc + 1) deq'
+  | Seq.length deq == 1 = acc
+  | otherwise = do
+      let (deq', _) = fromJust $ popBackSeq deq
+          (deq'', _) = fromJust $ popBackSeq deq'    
+      loop (acc + 1) deq''
 
 main :: IO ()
 main = do 
   n <- getInt
-  let !_ = dbg n
-  print n
+  as <- getInts
+
+  let (_, uniqueElements, duplicates) = foldl' processElement (IS.empty, [], []) as
+        where 
+          processElement (seen, unique, dupes) a
+            | IS.member a seen = (seen, unique, a : dupes)
+            | otherwise = (IS.insert a seen, a : unique, dupes)
+
+      deq = Seq.fromList $ sort uniqueElements ++ duplicates
+      
+  let ans = loop 0 deq
+  print ans 

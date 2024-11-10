@@ -73,9 +73,16 @@ import System.IO (hFlush, stdout)
 
 main :: IO ()
 main = do
-  n <- getInt
-  let !_ = dbg n
-  putStrLn "Hello, World!"
+  [n, q] <- getInts
+  ass <- replicateM n $ do
+    (l : as) <- getInts
+    return $ listArray @UArray (1, l) as
+  qs <- replicateM q getTuple
+
+  let xss = listArray @Array (1, n) ass
+
+  for_ qs $ \(s, t) -> do
+    print $ xss ! s ! t
 
 -- {{{ My Prelude
 
@@ -86,7 +93,7 @@ modulus :: Int
 modulus = 998244353
 
 factCacheSize :: Int
-factCacheSize = 2 * 10 ^ (6 :: Int)
+factCacheSize = 100100
 
 {-- IntMod --}
 
@@ -105,10 +112,6 @@ mulMod x y = (x * y) `mod` modulus
 sumMod :: [Int] -> Int
 sumMod = foldl' addMod 0
 {-# INLINE sumMod #-}
-
-productMod :: [Int] -> Int
-productMod = foldl' mulMod 1
-{-# INLINE productMod #-}
 
 newtype IntMod = IntMod Int deriving (Eq, Show, Read)
 
@@ -223,14 +226,8 @@ putStrLnFlush s = putStrLn s >> hFlush stdout
 getInt :: IO Int
 getInt = fst . fromJust . BS.readInt <$> BS.getLine
 
-getInteger :: IO Integer
-getInteger = fst . fromJust . BS.readInteger <$> BS.getLine
-
 getInts :: IO [Int]
 getInts = unfoldr (BS.readInt . BS.dropWhile isSpace) <$> BS.getLine
-
-getIntegers :: IO [Integer]
-getIntegers = unfoldr (BS.readInteger . BS.dropWhile isSpace) <$> BS.getLine
 
 getTuple :: IO (Int, Int)
 getTuple = auto
@@ -425,13 +422,12 @@ clamp (low, high) a = min high (max a low)
 
 indexed :: Int -> [a] -> [(Int, a)]
 indexed i0 = zip [i0 :: Int ..]
-{-# INLINE indexed #-}
 
 isUnique :: (Ord a) => [a] -> Bool
 isUnique xs = length xs == length (nubOrd xs)
 
 countBy :: (Foldable t) => (e -> Bool) -> t e -> Int
-countBy predicate = foldl' (\acc a -> if predicate a then acc + 1 else acc) 0
+countBy predicate = foldr (\a acc -> if predicate a then acc + 1 else acc) 0
 
 -- リストを 前、LR区間、その後ろに3分割する
 -- 0-indexed 始まり半開区間で指定する
@@ -541,18 +537,6 @@ pairPermutations (x : xs) = do
   y <- xs
   sub <- pairPermutations (delete y xs)
   [(x, y) : sub]
-
--- | 重複を生成しない permutations
-distinctPermutations :: (Ord a) => [a] -> [[a]]
-distinctPermutations vs = permute (length vs) (sort vs)
-  where
-    permute 0 _ = [[]]
-    permute _ [] = []
-    permute n xs = [x : ys | (x, xs') <- select xs, ys <- permute (n - 1) xs']
-
-    select :: (Ord a) => [a] -> [(a, [a])]
-    select [] = []
-    select (x : xs) = (x, xs) : [(y, x : ys) | (y, ys) <- select xs, y /= x]
 
 combinations :: Int -> [a] -> [[a]]
 combinations _ [] = []
@@ -689,19 +673,10 @@ substrings s = [substring i l s | i <- [0 .. n], l <- [1 .. n - i]]
   where
     n = length s
 
--- | s に含まれる長さ k の部分文字列をすべて返す
--- >>> substringsK 3 "TOYOTA"
--- ["TOY","OYO","YOT","OTA"]
-substringsK :: Int -> String -> [String]
-substringsK k s = [substring i k s | i <- [0 .. length s - k]]
-
 -- ByteString の substring
 -- ByteString は BS.drop も BS.take も O(1)
 byteSubstring :: Int -> Int -> BS.ByteString -> BS.ByteString
 byteSubstring start len = BS.take len . BS.drop start
-
-byteSubstringsK :: Int -> BS.ByteString -> [BS.ByteString]
-byteSubstringsK k s = [byteSubstring i k s | i <- [0 .. BS.length s - k]]
 
 -- ByteString 含まれる全ての部分文字列を ByteString のリストで返す
 byteSubstrings :: BS.ByteString -> [BS.ByteString]
@@ -770,10 +745,6 @@ roundAt k x
     x' = x `div` 10 ^ k
     m = x' `mod` 10
 
--- 浮動小数点を経由せず、小数点を四捨五入して整数にする割り算
-roundDiv :: (Integral a) => a -> a -> a
-roundDiv a b = (2 * a + b) `div` (2 * b)
-
 sumFromTo :: (Integral a) => a -> a -> a
 sumFromTo a b
   | b < a = 0
@@ -803,14 +774,13 @@ average n as = do
   let (p, q) = sum as `divMod` n
   (p, if q == 0 then p else p + 1)
 
--- >>> median [1, 3, 3, 4]
+-- >>> median 4 [1, 3, 3, 4]
 -- 3
-median :: (Integral a) => [a] -> a
-median xs
+median :: (Integral a) => Int -> [a] -> a
+median n xs
   | even n = (xs' !! (n `div` 2 - 1) + xs' !! (n `div` 2)) `div` 2
   | otherwise = xs' !! (n `div` 2)
   where
-    n = length xs
     xs' = sort xs
 
 divisors :: Int -> [Int]
@@ -897,14 +867,6 @@ rotateCCWVec (x, y) alpha = (r * cos (theta + alpha), r * sin (theta + alpha))
     r = sqrt $ x ^ (2 :: Int) + y ^ (2 :: Int)
 
 {-- digits --}
-
-toBinary :: Int -> [Bool]
-toBinary = unfoldr f
-  where
-    f 0 = Nothing
-    f i = Just (q == 1, p)
-      where
-        (p, q) = i `divMod` 2
 
 toDigits :: (Integral a) => a -> a -> [a]
 toDigits _ 0 = [0]
@@ -1076,15 +1038,21 @@ sccM g = do
             else dfsM nextStates visited context u
 
 dfs :: (Ix v) => (v -> [v]) -> (v, v) -> ([v], IS.IntSet) -> v -> ([v], IS.IntSet)
-dfs nextStates b (path, visited) v =
+dfs nextStates b (path, visited) v = do
   let context = (v : path, IS.insert (ix v) visited)
-   in foldl' f context (nextStates v)
+      (path', visited') = foldl' f context (nextStates v)
+
+  -- 帰りがけ順に何かしたいならこれをいじる
+  (path', visited')
   where
     ix = index b
 
     f context u
       | IS.member (ix u) (snd context) = context
-      | otherwise = dfs nextStates b context u
+      | otherwise = do
+          let (path', visited') = dfs nextStates b context u
+          -- ひとつ戻った直後に何かしたいならここをいじる
+          (path', visited')
 
 components :: (Ix v, Foldable t) => (v -> [v]) -> (v, v) -> t v -> [[v]]
 components nextStates b vs = do
@@ -1099,14 +1067,14 @@ components nextStates b vs = do
           let (path, visited') = dfs nextStates b ([], visited) v
           (path : cs, visited')
 
-bfs :: (Ix v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
+bfs :: (Ix v) => (v -> [v]) -> Int -> (v, v) -> [v] -> UArray v Int
 bfs nextStates initial b v0s = runSTUArray $ do
   dist <- newArray b initial
 
-  for_ v0s $ \(v0, d0) -> do
-    writeArray dist v0 d0
+  for_ v0s $ \v0 -> do
+    writeArray dist v0 0
 
-  aux (Seq.fromList [v0 | (v0, _) <- v0s]) dist
+  aux (Seq.fromList v0s) dist
   return dist
   where
     aux Empty _ = return ()
@@ -1121,13 +1089,13 @@ bfs nextStates initial b v0s = runSTUArray $ do
       aux queue' dist
 
 -- キューの実装に Data.Buffer を利用
-bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
+bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [v] -> UArray v Int
 bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
   dist <- newArray b initial
   queue <- newBufferAsQueue (rangeSize b)
 
-  for_ v0s $ \(v0, d0) -> do
-    writeArray dist v0 d0
+  for_ v0s $ \v0 -> do
+    writeArray dist v0 0
     pushBackBuf v0 queue
 
   aux queue dist
@@ -1148,22 +1116,6 @@ bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
 
           aux queue dist
 
--- Hashable なら何でも頂点にできる BFS
-bfsWithHashMap :: (Hashable.Hashable v, Num d) => (v -> [v]) -> [(v, d)] -> HM.HashMap v d
-bfsWithHashMap nextStates v0s = do
-  let dist = HM.fromList v0s
-  aux (Seq.fromList [v0 | (v0, _) <- v0s]) dist
-  where
-    aux Empty dist = dist
-    aux (v :<| queue) dist = do
-      let d = dist HM.! v
-          us = [u | u <- nextStates v, not (HM.member u dist)]
-
-      let (queue', dist') = foldFor' (queue, dist) us $ \(q, dst) u -> do
-            (q |> u, HM.insert u (d + 1) dst)
-
-      aux queue' dist'
-
 bfs2 ::
   forall a v.
   (IArray a v, Ix v) =>
@@ -1171,16 +1123,16 @@ bfs2 ::
   Int -> -- 距離の初期値
   v -> -- 親頂点の初期値
   (v, v) -> -- 状態空間の境界
-  [(v, Int)] -> -- 状態遷移の開始頂点
+  [v] -> -- 状態遷移の開始頂点
   (UArray v Int, a v v) -- (経路数, 親頂点)
 bfs2 nextStates initial root_ b v0s = runST $ do
   dist <- newArray b initial :: ST s (STUArray s v Int)
   parent <- newArray b root_ :: ST s (STArray s v v)
 
-  for_ v0s $ \(v0, d0) -> do
-    writeArray dist v0 d0
+  for_ v0s $ \v0 -> do
+    writeArray dist v0 0
 
-  aux (Seq.fromList [v0 | (v0, _) <- v0s]) (dist, parent)
+  aux (Seq.fromList v0s) (dist, parent)
 
   dist' <- freeze dist
   parent' <- freeze parent
@@ -1202,22 +1154,22 @@ bfs2 nextStates initial root_ b v0s = runST $ do
 data OptimizationDijkstra = Minimize | Maximize deriving (Show, Eq)
 
 dijkstra ::
-  forall v w e.
-  (Ix v, Show v, Num e, Ord e, Show e) =>
+  forall v w.
+  (Ix v, Show v) =>
   (v -> [(v, w)]) -> -- 状態遷移関数。重み付きで次の頂点を返す
-  (e -> w -> e) -> -- 結合関数。現コストに次の遷移コストを結合する際の計算。典型的には (+)
+  (Int -> w -> Int) -> -- 結合関数。現コストに次の遷移コストを結合する際の計算。典型的には (+)
   OptimizationDijkstra -> -- 最小化 (Minimize) / 最大化 (Maximize)
-  e -> -- コストのデフォルト。最小化 maxBound / 最大化 minBound
+  Int -> -- コストのデフォルト。最小化 maxBound / 最大化 minBound
   (v, v) -> -- 状態空間の境界
   Int -> -- 辺のサイズ
-  [(v, e)] -> -- 頂点の初期コスト
-  Array v e
-dijkstra nextStates reflect opt def b_ edgeSize v0s = runSTArray $ do
+  [(v, Int)] -> -- 頂点の初期コスト
+  UArray v Int
+dijkstra nextStates reflect opt def b_ edgeSize v0s = runSTUArray $ do
   dist <- newArray b_ def
 
   -- 初期状態でヒープが満タンになるケースでは領域が足りなくなるため、2倍確保
   -- 領域が2倍になっても O(n) 処理はないので問題ない
-  heap <- newSTBH (2 * max (rangeSize b_) edgeSize) :: ST s (BinaryHeap (STArray s) (p, v) (STRef s))
+  heap <- newSTBH (2 * max (rangeSize b_) edgeSize) :: ST s (BinaryHeap (STArray s) (Int, v) (STRef s))
 
   for_ v0s $ \(v0, d0) -> do
     writeArray dist v0 $! d0
@@ -1665,7 +1617,7 @@ newListUF b root_ uvs = do
 
 rootUF :: (MArray a v m, Ix v) => UnionFind a v -> v -> m v
 rootUF uf@UnionFind {parentUF, repUF} x = do
-  !p <- readArray parentUF x
+  p <- readArray parentUF x
   if p == repUF
     then return x
     else do
@@ -1923,13 +1875,6 @@ type BIT a v = a Int v
 newBIT :: (MArray a v m, Num v, Monad m) => (Int, Int) -> m (BIT a v)
 newBIT (l, u) = newArray (l, u + 1) 0
 
-newListBIT :: (MArray a v m, Num v) => (Int, Int) -> [v] -> m (BIT a v)
-newListBIT (l, u) as = do
-  tree <- newBIT (l, u)
-  for_ (indexed l as) $ \(i, a) -> do
-    incrementBIT tree i a
-  return tree
-
 incrementBIT :: (MArray a v m, Num v, Monad m) => BIT a v -> Int -> v -> m ()
 incrementBIT tree i v = do
   (_, n) <- getBounds tree
@@ -1998,7 +1943,7 @@ _treeGraphWithValues :: (IArray a e, Ix v, Num v, IArray UArray v) => (v -> [v])
 _treeGraphWithValues nextStates r values =
   TreeGraph nextStates (bounds values) dist parent values
   where
-    (dist, parent) = bfs2 nextStates (-1) (-1) (bounds values) [(r, 0)]
+    (dist, parent) = bfs2 nextStates (-1) (-1) (bounds values) [r]
 
 instance (IArray a e, Ix v, Show v, Show e) => Show (TreeGraph a v e) where
   show = show . assocsTree
@@ -2383,13 +2328,13 @@ newListLST n combine identity combineLazy identityLazy reflect xs = do
   return tree
 
 getElemsLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> m [e]
-getElemsLST tree@LazySegmentTree {nLST} = traverse (readLST tree) [0 .. (nLST - 1)]
+getElemsLST tree@LazySegmentTree {nLST} = traverse (\i -> rangeQueryLST tree i (i + 1)) [0 .. (nLST - 1)]
 
 getAssocsLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> m [(Int, e)]
 getAssocsLST tree@LazySegmentTree {nLST} =
   traverse
     ( \i -> do
-        x <- readLST tree i
+        x <- rangeQueryLST tree i (i + 1)
         return (i, x)
     )
     [0 .. (nLST - 1)]
@@ -2499,14 +2444,6 @@ rangeQueryLST tree@LazySegmentTree {..} a b = do
     identityLST
 {-# INLINE rangeQueryLST #-}
 
-readLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> Int -> m e
-readLST tree i = rangeQueryLST tree i (i + 1)
-{-# INLINE readLST #-}
-
-updateLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> Int -> e' -> m ()
-updateLST tree i = rangeUpdateLST tree i (i + 1)
-{-# INLINE updateLST #-}
-
 {-- Data.Bits --}
 
 msb :: (Integral b, Num a, Ord a) => a -> b
@@ -2518,62 +2455,48 @@ bitLength = succ . msb
 {-- BitSet --}
 
 -- 1-based index
-newtype BitSet = BitSet Int deriving (Eq, Ord, Ix, Enum)
+newtype BitSet = BitSet Int deriving (Eq, Ord, Ix)
 
 emptyBS :: BitSet
 emptyBS = BitSet 0
-{-# INLINE emptyBS #-}
 
 -- 要素数 N のとき、全要素をもった集合を返す
 fullBS :: Int -> BitSet
 fullBS n = BitSet (2 ^ n - 1)
-{-# INLINE fullBS #-}
 
 unionBS :: BitSet -> BitSet -> BitSet
 unionBS = coerce $ (.|.) @Int
-{-# INLINE unionBS #-}
-
-intersectionBS :: BitSet -> BitSet -> BitSet
-intersectionBS = coerce $ (.&.) @Int
-{-# INLINE intersectionBS #-}
 
 insertBS :: Int -> BitSet -> BitSet
 insertBS i (BitSet bits) = BitSet (setBit bits (i - 1))
-{-# INLINE insertBS #-}
 
 deleteBS :: Int -> BitSet -> BitSet
 deleteBS i (BitSet bits) = BitSet (clearBit bits (i - 1))
 
 memberBS :: Int -> BitSet -> Bool
 memberBS i (BitSet bits) = testBit bits (i - 1)
-{-# INLINE memberBS #-}
 
 notMemberBS :: Int -> BitSet -> Bool
 notMemberBS i = not . memberBS i
-{-# INLINE notMemberBS #-}
 
 singletonBS :: Int -> BitSet
 singletonBS i = BitSet (setBit 0 (i - 1))
-{-# INLINE singletonBS #-}
 
 fromListBS :: [Int] -> BitSet
 fromListBS = foldl' (flip insertBS) emptyBS
-{-# INLINE fromListBS #-}
 
 sizeBS :: BitSet -> Int
 sizeBS = coerce $ popCount @Int
-{-# INLINE sizeBS #-}
 
 bitLengthBS :: BitSet -> Int
 bitLengthBS (BitSet bits) = bitLength bits
-{-# INLINE bitLengthBS #-}
 
 -- >>> powersetBS (fromListBS [1,3])
 -- [5, 4, 1]
 -- >>> [ toListBS s | s <- powersetBS (fromListBS [1, 3])]
 -- [[1,3], [3], [1]]
 powersetBS :: BitSet -> [BitSet]
-powersetBS (BitSet s) = emptyBS : unfoldr f s
+powersetBS (BitSet s) = unfoldr f s
   where
     f 0 = Nothing
     f i = Just (BitSet i, (i - 1) .&. s)
@@ -2603,7 +2526,7 @@ instance Show BitSet where
       $ showString "fromList "
       . shows (toListBS xs)
 
--- TODO: findMin, findMax, lookup, difference etc
+-- TODO: findMin, findMax, lookup, intersection, difference etc
 
 {-- 座標圧縮 --}
 

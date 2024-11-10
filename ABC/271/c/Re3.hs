@@ -1,62 +1,36 @@
--- {{{ Imports and Language Extensions
-{-# LANGUAGE BangPatterns #-}
+-- {{{ Pragmas
 {-# LANGUAGE DefaultSignatures #-}
-{-# LANGUAGE FlexibleContexts #-}
-{-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE MultiParamTypeClasses #-}
-{-# LANGUAGE MultiWayIf #-}
-{-# LANGUAGE NamedFieldPuns #-}
-{-# LANGUAGE RecordWildCards #-}
-{-# LANGUAGE ScopedTypeVariables #-}
-{-# LANGUAGE TupleSections #-}
-{-# LANGUAGE TypeApplications #-}
-{-# LANGUAGE CPP, TemplateHaskell #-}
-{-# HLINT ignore "Unused LANGUAGE pragma" #-}
-{-# OPTIONS_GHC -Wno-unused-imports -Wno-unused-top-binds -Wno-dodgy-imports -Wno-orphans -Wno-unrecognised-pragmas #-}
+{-# LANGUAGE CPP #-}
+-- }}}
 
+-- {{{ Imports
 import Control.Applicative
 import Control.Exception
 import Control.Monad
 import Control.Monad.Primitive (PrimMonad, PrimState)
-import Control.Monad.ST
-import Control.Monad.State
-import Data.Array.Base (IArray (numElements))
 import Data.Array.IArray
-import Data.Array.IO
-import Data.Array.MArray
 import Data.Array.ST
 import Data.Array.Unboxed (UArray)
-import Data.Bifunctor
 import Data.Bits
 import Data.Bool
 import Data.ByteString.Char8 qualified as BS
 import Data.ByteString.Lazy.Char8 qualified as BSL
 import Data.Char
-import Data.Coerce (coerce)
 import Data.Foldable
 import Data.Function
 import Data.HashMap.Strict qualified as HM
-import Data.HashPSQ qualified as HashPSQ
 import Data.HashSet qualified as HS
-import Data.Hashable qualified as Hashable
 import Data.Heap qualified as Heap
-import Data.IORef
 import Data.IntMap.Strict qualified as IM
-import Data.IntPSQ qualified as IntPSQ
 import Data.IntSet qualified as IS
-import qualified Data.List
 import Data.List.Extra hiding ((!?))
 import Data.Map.Strict qualified as Map
 import Data.Maybe
-import Data.Ord hiding (clamp)
-import Data.STRef
 import Data.Sequence (Seq (Empty, (:<|), (:|>)), (<|), (|>))
 import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Text.IO qualified as TIO
-import Data.Traversable
 import Data.Tuple
 import Data.Tuple.Extra (first3, fst3, second3, snd3, thd3, third3)
 import Data.Vector qualified as V
@@ -65,34 +39,15 @@ import Data.Vector.Generic qualified as VG
 import Data.Vector.Unboxed qualified as VU
 import Data.Vector.Unboxed.Mutable qualified as VUM
 import Debug.Trace (traceShow)
-import GHC.IO (unsafePerformIO)
-import System.Environment (lookupEnv)
-import System.Exit (exitSuccess)
-import System.IO (hFlush, stdout)
 -- }}}
 
 -- {{{ IO
-
-yn :: Bool -> String
-yn = bool "No" "Yes"
-
-printYn :: Bool -> IO ()
-printYn = putStrLn . yn
 
 printTuple :: (Show a) => (a, a) -> IO ()
 printTuple (i, j) = printList [i, j]
 
 printList :: (Show a) => [a] -> IO ()
 printList = putStrLn . unwords . map show
-
-printFlush :: (Show a) => a -> IO ()
-printFlush x = print x >> hFlush stdout
-
-printListFlush :: (Show a) => [a] -> IO ()
-printListFlush xs = printList xs >> hFlush stdout
-
-putStrLnFlush :: String -> IO ()
-putStrLnFlush s = putStrLn s >> hFlush stdout
 
 getInt :: IO Int
 getInt = fst . fromJust . BS.readInt <$> BS.getLine
@@ -238,56 +193,85 @@ instance (ReadBS a1, ReadBS a2, ReadBS a3) => ReadBS (a1, a2, a3) where
     (!x3, !bs3) <- readMayBS bs2
     Just ((x1, x2, x3), bs3)
 
--- instance (ReadBS a1, ReadBS a2, ReadBS a3, ReadBS a4) => ReadBS (a1, a2, a3, a4) where
---   {-# INLINE convertBS #-}
---   convertBS !bs0 =
---     let (!a1, !bs1) = readBS (BS.dropWhile isSpace bs0)
---         (!a2, !bs2) = readBS (BS.dropWhile isSpace bs1)
---         (!a3, !bs3) = readBS (BS.dropWhile isSpace bs2)
---         !a4 = convertBS (BS.dropWhile isSpace bs3)
---      in (a1, a2, a3, a4)
---   {-# INLINE readBS #-}
---   readBS = fromJust . readMayBS
---   {-# INLINE readMayBS #-}
---   readMayBS !bs0 = do
---     (!x1, !bs1) <- readMayBS bs0
---     (!x2, !bs2) <- readMayBS bs1
---     (!x3, !bs3) <- readMayBS bs2
---     (!x4, !bs4) <- readMayBS bs3
---     Just ((x1, x2, x3, x4), bs4)
-
 -- | Parses one line via the `ReadBS` class.
 auto :: (ReadBS a) => IO a
 auto = convertBS <$> BS.getLine
 
 -- }}}
 
--- {{{ Debugging
-#ifndef ATCODER
-dbg :: Show a => a -> ()
-dbg !x = let !_ = traceShow x () in ()
+{-- Data.Sequence --}
 
-#else
-dbg :: (Show a) => a -> ()
-dbg = const ()
+pushFrontSeq :: a -> Seq a -> Seq a
+pushFrontSeq x xs = x <| xs
+{-# INLINE pushFrontSeq #-}
 
-#endif
--- }}}
+pushBackSeq :: Seq a -> a -> Seq a
+pushBackSeq xs x = xs |> x
+{-# INLINE pushBackSeq #-}
+
+viewFrontSeq :: Seq a -> Maybe a
+viewFrontSeq Empty = Nothing
+viewFrontSeq (x :<| _) = Just x
+{-# INLINE viewFrontSeq #-}
+
+viewBackSeq :: Seq a -> Maybe a
+viewBackSeq Empty = Nothing
+viewBackSeq (_ :|> x) = Just x
+{-# INLINE viewBackSeq #-}
+
+popFrontSeq :: Seq a -> Maybe (a, Seq a)
+popFrontSeq Empty = Nothing
+popFrontSeq (x :<| xs) = Just (x, xs)
+{-# INLINE popFrontSeq #-}
+
+popBackSeq :: Seq b -> Maybe (Seq b, b)
+popBackSeq Empty = Nothing
+popBackSeq (xs :|> x) = Just (xs, x)
+{-# INLINE popBackSeq #-}
+
+headSeq :: Seq p -> p
+headSeq xs = case viewFrontSeq xs of
+  Just x -> x
+  Nothing -> error "empty sequence"
+{-# INLINE headSeq #-}
+
+lastSeq :: Seq p -> p
+lastSeq xs = case viewBackSeq xs of
+  Just x -> x
+  Nothing -> error "empty sequence"
+{-# INLINE lastSeq #-}
 
 
-{-- Run Length --}
-rle :: Eq a => [a] -> [(a, Int)]
-rle = map (\x -> (head x, length x)) . group
+{-- Main --}
 
-rleOn :: Eq b => (a -> b) -> [a] -> [(a, Int)]
-rleOn f = map (\g -> (head g, length g)) . groupOn f
+-- 基本方針は、
+-- 重複がないように照準に並べ替えて、重複したものは後ろに寄せる
+-- データの管理は、Data.Sequenceを使う
 
-rleBS :: BS.ByteString -> [(Char, Int)]
-rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
-
+loop :: (Eq a, Num a) => a -> Seq a -> a
+loop acc deq
+  | Seq.length deq == 0 = acc
+  | headSeq deq == acc + 1 = do
+      let (_, deq') = fromJust $ popFrontSeq deq
+      loop (acc + 1) deq'
+  | Seq.length deq == 1 = acc
+  | otherwise = do
+      let (deq', _) = fromJust $ popBackSeq deq
+          (deq'', _) = fromJust $ popBackSeq deq'    
+      loop (acc + 1) deq''
 
 main :: IO ()
 main = do 
   n <- getInt
-  let !_ = dbg n
-  print n
+  as <- getInts
+
+  let (_, uniqueElements, duplicates) = foldl' processElement (IS.empty, [], []) as
+        where 
+          processElement (seen, unique, dupes) a
+            | IS.member a seen = (seen, unique, a : dupes)
+            | otherwise = (IS.insert a seen, a : unique, dupes)
+
+      deq = Seq.fromList $ sort uniqueElements ++ duplicates
+      
+  let ans = loop 0 deq
+  print ans 

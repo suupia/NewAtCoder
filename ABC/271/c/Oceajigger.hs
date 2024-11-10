@@ -71,11 +71,35 @@ import System.IO (hFlush, stdout)
 
 -- }}}
 
+loop acc deq
+  | Seq.length deq == 0 = acc
+  | headSeq deq == acc + 1 = do
+      let (_, deq') = fromJust $ popFrontSeq deq
+      loop (acc + 1) deq'
+  | Seq.length deq == 1 = acc
+  | otherwise = do
+      let (deq', _) = fromJust $ popBackSeq deq
+          (deq'', _) = fromJust $ popBackSeq deq'
+      loop (acc + 1) deq''
+
 main :: IO ()
 main = do
   n <- getInt
-  let !_ = dbg n
-  putStrLn "Hello, World!"
+  as <- getInts
+
+  let (_, xs', ys') = foldl' f (IS.empty, [], []) as
+        where
+          f (seen, xs, ys) a
+            | IS.member a seen = (seen, xs, a : ys)
+            | otherwise = (IS.insert a seen, a : xs, ys)
+
+      as' = (sort' xs') ++ ys'
+
+      deq = Seq.fromList as'
+
+  let ans = loop 0 deq
+
+  print ans
 
 -- {{{ My Prelude
 
