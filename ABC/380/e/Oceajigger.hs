@@ -73,9 +73,49 @@ import System.IO (hFlush, stdout)
 
 main :: IO ()
 main = do
-  n <- getInt
-  let !_ = dbg n
-  putStrLn "Hello, World!"
+  [n, q] <- getInts
+  qs <- replicateM q getInts
+
+  uf <- newUF @IOUArray (-1, n + 2) (-1)
+  left <- newListArray @IOUArray (0, n + 1) [-1 .. n]  -- 代表元 -> 左の頂点番号
+  right <- newListArray @IOUArray (0, n + 1) [1 .. n + 1]  -- 代表元 -> 右の頂点番号
+  counter <- newArray @IOUArray (0, n + 1) 1  -- 色 -> その色のマスの数
+  color <- newListArray @IOUArray (0, n + 1) [0 .. n + 1]  -- 代表元 -> 色
+
+  for_ qs $ \case
+    [1, x, c] -> do
+      v <- rootUF uf x
+      originColor <- readArray color v
+      size <- getSizeUF uf v
+      modifyArray counter originColor (+ negate size)
+      modifyArray counter c (+ size)
+
+      l <- rootUF uf =<< readArray left v
+      r <- rootUF uf =<< readArray right v
+
+      -- 色更新
+      lc <- readArray color l
+      rc <- readArray color r
+      when (lc == c) $ unite uf l v
+      when (rc == c) $ unite uf v r
+      v' <- rootUF uf v
+      writeArray color v' c
+
+      -- 連結成分の左端、右端の位置更新
+      l' <- readArray left l
+      r' <- readArray right r
+      let (newL, newR) = case (lc == c, rc == c) of
+            (True, True) -> (l', r')
+            (True, False) -> (l', r)
+            (False, True) -> (l, r')
+            (False, False) -> (l, r)
+      writeArray left v' newL
+      writeArray right v' newR
+
+    --
+    [2, c] -> do
+      print =<< readArray counter c
+    _ -> error "Invalid"
 
 -- {{{ My Prelude
 
@@ -1915,6 +1955,48 @@ findKthGE x k set = aux 0 x
       if cnt' < k
         then aux cnt' (v + 1)
         else return v
+
+-- x 以上の値をすべて削除して、削除されたリストと残った IntSet を返す
+-- 削除されたリストは [(値, 個数)] で返る
+deleteGEViewMS :: Int -> IntMultiSet -> ([(Int, Int)], IntMultiSet)
+deleteGEViewMS x s0 = loop s0 []
+  where
+    loop s acc = case lookupGEMS x s of
+      Just v -> do
+        let cnt = countMS v s
+            s' = deleteNMS cnt v s
+        loop s' ((v, cnt) : acc)
+      Nothing -> (acc, s)
+
+deleteGTViewMS :: Int -> IntMultiSet -> ([(Int, Int)], IntMultiSet)
+deleteGTViewMS x s0 = loop s0 []
+  where
+    loop s acc = case lookupGTMS x s of
+      Just v -> do
+        let cnt = countMS v s
+            s' = deleteNMS cnt v s
+        loop s' ((v, cnt) : acc)
+      Nothing -> (acc, s)
+
+deleteLEViewMS :: Int -> IntMultiSet -> ([(Int, Int)], IntMultiSet)
+deleteLEViewMS x s0 = loop s0 []
+  where
+    loop s acc = case lookupLEMS x s of
+      Just v -> do
+        let cnt = countMS v s
+            s' = deleteNMS cnt v s
+        loop s' ((v, cnt) : acc)
+      Nothing -> (acc, s)
+
+deleteLTViewMS :: Int -> IntMultiSet -> ([(Int, Int)], IntMultiSet)
+deleteLTViewMS x s0 = loop s0 []
+  where
+    loop s acc = case lookupLTMS x s of
+      Just v -> do
+        let cnt = countMS v s
+            s' = deleteNMS cnt v s
+        loop s' ((v, cnt) : acc)
+      Nothing -> (acc, s)
 
 {-- Binary Indexed Tree --}
 

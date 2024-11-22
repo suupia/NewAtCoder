@@ -39,6 +39,8 @@ import Data.Vector.Generic qualified as VG
 import Data.Vector.Unboxed qualified as VU
 import Data.Vector.Unboxed.Mutable qualified as VUM
 import Debug.Trace (traceShow)
+import Text.Trifecta (DeltaParsing(line))
+import GHC.Base (VecElem(Int16ElemRep))
 -- }}}
 
 -- {{{ IO
@@ -216,77 +218,61 @@ dbg = const ()
 
 type PositionMap = IM.IntMap IS.IntSet
 
--- クエリを処理
 processQuery :: PositionMap -> PositionMap -> Int -> Int -> (Int, Int) -> (Char, Int) -> (Int, Int)
 processQuery rowMap colMap h w (curRow, curCol) (c, l)
-    | c == 'U' = (moveUp curRow curCol colMap l, curCol)
-    | c == 'D' = (moveDown curRow curCol colMap l h, curCol)
-    | c == 'L' = (curRow, moveLeft curRow curCol rowMap l)
-    | c == 'R' = (curRow, moveRight curRow curCol rowMap l w)
-    | otherwise = (curRow, curCol)
+  | c == 'U' = (moveUp   curRow curCol colMap l, curCol)
+  | c == 'D' = (moveDown curRow curCol colMap l h, curCol)
+  | c == 'L' = (curRow, moveLeft  curRow curCol rowMap l)
+  | c == 'R' = (curRow, moveRight curRow curCol rowMap l w)
+  | otherwise = error "Invalid direction"
 
--- 上方向に移動
 moveUp :: Int -> Int -> PositionMap -> Int -> Int
-moveUp curRow curCol colMap l =
-    let lb = fromMaybe 0 $ do
-            colObstacles <- IM.lookup curCol colMap
-            let (below, _) = IS.split curRow colObstacles
-            case IS.toDescList below of
-                (maxBelow:_) -> Just maxBelow
-                [] -> Nothing
-    in max (curRow - l) (lb + 1)
+moveUp curRow curCol colMap l = 
+  let lb = fromMaybe 0 $ do  -- lb stands for "lower bound"
+          colObstacles <- IM.lookup curCol colMap
+          IS.lookupLT curRow colObstacles
+  in max (curRow - l) (lb + 1)
 
--- 下方向に移動
 moveDown :: Int -> Int -> PositionMap -> Int -> Int -> Int
 moveDown curRow curCol colMap l h =
     let ub = fromMaybe (h + 1) $ do
             colObstacles <- IM.lookup curCol colMap
-            IS.lookupGE (curRow + 1) colObstacles
+            IS.lookupGT curRow colObstacles
     in min (curRow + l) (ub - 1)
 
--- 左方向に移動
 moveLeft :: Int -> Int -> PositionMap -> Int -> Int
-moveLeft curRow curCol rowMap l =
-    let lb = fromMaybe 0 $ do
+moveLeft curRow curCol rowMap l = 
+    let rb = fromMaybe 0 $ do
             rowObstacles <- IM.lookup curRow rowMap
-            let (below, _) = IS.split curCol rowObstacles
-            case IS.toDescList below of
-                (maxBelow:_) -> Just maxBelow
-                [] -> Nothing
-    in max (curCol - l) (lb + 1)
+            IS.lookupLT curCol rowObstacles
+    in max (curCol - l) (rb + 1)
 
--- 右方向に移動
 moveRight :: Int -> Int -> PositionMap -> Int -> Int -> Int
 moveRight curRow curCol rowMap l w =
     let ub = fromMaybe (w + 1) $ do
             rowObstacles <- IM.lookup curRow rowMap
-            IS.lookupGE (curCol + 1) rowObstacles
+            IS.lookupGT curCol rowObstacles
     in min (curCol + l) (ub - 1)
 
--- main 関数
 main :: IO ()
 main = do
-    -- 入力
-    [h, w, startRow, startCol] <- getInts
-    n <- getInt
-    obstacles <- mapM (\_ -> do [x, y] <- getInts; return (x, y)) [1..n]
-    
-    -- 障害物をマップに格納
-    let rowMap = foldr (\(x, y) -> IM.insertWith IS.union x (IS.singleton y)) IM.empty obstacles
-    let colMap = foldr (\(x, y) -> IM.insertWith IS.union y (IS.singleton x)) IM.empty obstacles
-
-    -- クエリを読み取る
-    q <- getInt
-    queries <- mapM (\_ -> do
-        line <- getLine
-        let c = head line
-        let d = read (tail line) :: Int
-        return (c, d)
-        ) [1..q]
-
-    -- 処理
-    let initialState = (startRow, startCol)
-    let results = scanl (processQuery rowMap colMap h w) initialState queries
-    
-    -- 出力
-    mapM_ (\(curRow, curCol) -> putStrLn $ show curRow ++ " " ++ show curCol) (tail results)
+  -- 入力
+  [h, w, startRow, startCol] <- getInts
+  n <- getInt
+  obstacles <- mapM (\_ -> do [x, y] <- getInts; return (x, y)) [1..n]
+  -- 障害物をマップに格納
+  let rowMap = foldr (\(x, y) -> IM.insertWith IS.union x (IS.singleton y)) IM.empty obstacles
+      colMap = foldr (\(x, y) -> IM.insertWith IS.union y (IS.singleton x)) IM.empty obstacles
+  -- クエリを読み取る
+  q <- getInt
+  queries <- mapM (\_ -> do
+    line <- getLine
+    let c = head line
+    let d = read (tail line) :: Int
+    return (c, d) 
+    ) [1..q]
+  -- 処理
+  let initialState = (startRow, startCol)
+      results = scanl (processQuery rowMap colMap h w) initialState queries
+  -- 出力
+  mapM_ (\(curRow, curCol) -> putStrLn $ show curRow ++ " " ++ show curCol) (tail results)

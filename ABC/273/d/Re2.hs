@@ -214,8 +214,35 @@ dbg = const ()
 
 {-- Main --}
 
+type PositionMap = IM.IntMap IS.IntSet
+
+-- クエリを処理する
+processQuery :: PositionMap -> PositionMap -> Int -> Int -> (Int, Int) -> (Char, Int) -> (Int, Int)
+processQuery rowMap colMap h w (curRow, curCol) (dir, moveAmount) =
+    case dir of
+        'L' -> (curRow, max (fromMaybe 0 (IS.lookupLE curCol rowObstacles) + 1) (curCol - moveAmount))
+        'R' -> (curRow, min (fromMaybe (w + 1) (IS.lookupGE curCol rowObstacles) - 1) (curCol + moveAmount))
+        'U' -> (max (fromMaybe 0 (IS.lookupLE curRow colObstacles) + 1) (curRow - moveAmount), curCol)
+        'D' -> (min (fromMaybe (h + 1) (IS.lookupGE curRow colObstacles) - 1) (curRow + moveAmount), curCol)
+        _   -> error $ "Invalid direction: " ++ [dir]
+  where
+    rowObstacles = IM.findWithDefault (IS.fromList [0, w + 1]) curRow rowMap
+    colObstacles = IM.findWithDefault (IS.fromList [0, h + 1]) curCol colMap
+
 main :: IO ()
-main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
+main = do
+    [h, w, startRow, startCol] <- getInts
+    n <- getInt
+    obstacles <- replicateM n getTuple
+    q <- getInt   
+    queries <- replicateM q (auto @(Char, Int))
+
+    -- 障害物マップの作成
+    let rowMap = foldr (\(x, y) -> IM.insertWith IS.union x (IS.singleton y)) IM.empty obstacles
+        colMap = foldr (\(x, y) -> IM.insertWith IS.union y (IS.singleton x)) IM.empty obstacles
+
+    -- クエリを逐次処理
+    let results = scanl' (processQuery rowMap colMap h w) (startRow, startCol) queries
+
+    -- 結果を出力
+    forM_ (tail results) printTuple
