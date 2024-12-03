@@ -214,8 +214,31 @@ dbg = const ()
 
 {-- Main --}
 
+{-- Run Length --}
+rle :: Eq a => [a] -> [(a, Int)]
+rle = map (\x -> (head x, length x)) . group
+
+rleOn :: Eq b => (a -> b) -> [a] -> [(a, Int)]
+rleOn f = map (\g -> (head g, length g)) . groupOn f
+
+rleBS :: BS.ByteString -> [(Char, Int)]
+rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
+
+calcuScore (c, cnt) (d, cnt') = if c == '1' && d == '2' then (min cnt cnt') * 2 + 1 else 1
+
+f :: [(Char, Int)] -> [Int]
+f [] = [1]
+f [_] = [1]
+f [_, _] = [1]
+f (x:y:z:xs) = if fst y == '/' && snd y == 1 then calcuScore x z : f (y:z:xs) else f (y:z:xs)
+
 main :: IO ()
 main = do 
   n <- getInt
-  let !_ = dbg n
-  print n
+  s <- getLine
+  let s' = '0' : s ++ "0"
+  let r = rle s'
+  let !_ = dbg r
+  let ans = f r
+  let !_ = dbg ans
+  print $ maximum ans

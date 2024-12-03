@@ -214,8 +214,15 @@ dbg = const ()
 
 {-- Main --}
 
+chunk _ [] = []
+chunk n xs = take n xs : chunk n (drop n xs)
+
 main :: IO ()
 main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
+  s <- getLine
+  let isSizeEven = even $ length s
+  let isContinuousTwo = all (uncurry (==)) $ toTuple $ chunk 2 s
+         where toTuple [] = []
+               toTuple (x:xs) = (x!!0, x!!1) : toTuple xs
+  let isCountIsOnlyTwo = all (== 2) $ map length $ group $ sort s
+  putStrLn $ bool "No" "Yes" $ isSizeEven && isContinuousTwo && isCountIsOnlyTwo

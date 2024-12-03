@@ -39,6 +39,7 @@ import Data.Vector.Generic qualified as VG
 import Data.Vector.Unboxed qualified as VU
 import Data.Vector.Unboxed.Mutable qualified as VUM
 import Debug.Trace (traceShow)
+import Distribution.Simple.Utils (debug)
 -- }}}
 
 -- {{{ IO
@@ -212,10 +213,65 @@ dbg = const ()
 -- }}}
 
 
+shakutori :: (a -> b -> Bool) -- 条件 p
+         -> (b -> a -> b) -- 右端を伸ばす演算 op
+         -> (b -> a -> b) -- 左端を縮める演算 invOp
+         -> b -- 初期値 identity
+         -> [a] -- 入力リスト as
+         -> [Int] -- 条件を満たす部分列の長さのリスト
+shakutori p op invOp identity as = go as as 0 identity
+  where
+    -- 右端が空になったら、左端を1つ縮める
+    go lls@(l:ls) [] len res = len : (go ls [] (len-1) (invOp res l))
+    go lls@(l:ls) rrs@(r:rs) len res
+      -- 条件 p を満たすなら、右端を1つ伸ばす
+      | p r res = go lls rs (len + 1) (op res r)
+      -- 長さが0であれば、スキップする
+      | len == 0 = 0:(go ls rs 0 identity)
+      -- 条件 p を満たさないなら、左端を1つ縮める
+      | otherwise =  len : (go ls rrs (len-1) (invOp res l))
+    go _ _ _ _ = []
+
 {-- Main --}
+
+subSolve :: [Int] -> Int
+subSolve as = maximum $ shakutori (\r res -> IS.notMember r res) (flip IS.insert) (flip IS.delete) IS.empty as
+
+test :: IO ()
+test = do
+  let as = [1, 2, 1, 3, 1, 4, 4, 3, 2, 1]
+  let !_ = dbg $ "acutal: " ++ show (subSolve as)
+  let !_ = dbg $ subSolve as == 4
+  let bs = [1, 2, 3, 1, 4, 3, 1]
+  let !_ = dbg $ "acutal: " ++ show (subSolve bs)
+  let !_ = dbg $ subSolve bs == 4
+  let !_ = dbg "done"
+  return ()
+
+{-- Run Length --}
+rle :: Eq a => [a] -> [(a, Int)]
+rle = map (\x -> (head x, length x)) . group
+
+rleOn :: Eq b => (a -> b) -> [a] -> [(a, Int)]
+rleOn f = map (\g -> (head g, length g)) . groupOn f
+
+rleBS :: BS.ByteString -> [(Char, Int)]
+rleBS = map (\x -> (BS.head x, BS.length x)) . BS.group
 
 main :: IO ()
 main = do 
+  test
   n <- getInt
-  let !_ = dbg n
-  print n
+  as <- getInts
+  let rs = rle as
+  let !_ = dbg $ "rs: " ++ show rs
+  let rs' = groupBy ((==) `on` snd) rs
+  let !_ = dbg $ "rs': " ++ show rs'
+  let rs'' = filter ((>= 2) . snd . head) rs'
+  let !_ = dbg $ "rs'': " ++ show rs''
+  let xs = map (map fst) rs''
+  let subSolved = map subSolve xs
+  let !_ = dbg $ "subSolved: " ++ show subSolved
+  let ans = if null subSolved then 0 else maximum subSolved * 2
+  print ans
+  return ()

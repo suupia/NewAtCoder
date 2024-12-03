@@ -217,5 +217,9 @@ dbg = const ()
 main :: IO ()
 main = do 
   n <- getInt
-  let !_ = dbg n
-  print n
+  s <- getLine
+  let isAllOne = all (== '1') $ take ((n+1)`div`2 - 1) s
+  let isMiddleSpash = s !! (n`div`2) == '/'
+  let isAllZero = all (== '2') $ drop ((n+1)`div`2) s 
+  let !_ = dbg (isAllOne, isMiddleSpash, isAllZero)
+  putStrLn $ bool "No" "Yes" $ isAllOne && isMiddleSpash && isAllZero
