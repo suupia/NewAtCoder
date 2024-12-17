@@ -26,6 +26,7 @@ source-repository head
 executable a-exe
   main-is: Main.hs
   other-modules:
+      Test
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
