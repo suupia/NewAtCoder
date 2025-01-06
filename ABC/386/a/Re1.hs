@@ -214,8 +214,15 @@ dbg = const ()
 
 {-- Main --}
 
+isFullHouse :: [Int] -> Bool
+isFullHouse xs = 
+  let xs' = sort xs
+      gropCountOK = (==2) $ length $ group xs'
+      groupOK = map (>=2) $ map length $ group xs'
+  in gropCountOK && and groupOK 
+
 main :: IO ()
 main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
+  [a, b, c, d] <- getInts
+  let canFullHouse = or [isFullHouse [a, b, c, d, x] | x <- [a, b, c, d]]
+  putStrLn $ if canFullHouse then "Yes" else "No"
