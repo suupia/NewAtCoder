@@ -29,7 +29,6 @@ dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
 dbg :: Show a => a -> (); dbg = const ()
 #endif
 
-{-- Main --}
 
 
 {-- Data.Buffer --}
