@@ -220,7 +220,7 @@ f (x:xs) d = newX : f xs (d - x + newX)
 
 main :: IO ()
 main = do 
-  n <- getInt
+  n <- getInt :: IO Int 
   as <- getInts
   let positive = [0..]
   let negative = [-(n-1), -(n-2)..]
