@@ -1,0 +1,125 @@
+{-# LANGUAGE CPP #-}
+import Data.ByteString.Char8 qualified as BS
+import Data.Char
+import Data.List
+import Debug.Trace (traceShow)
+import Control.Monad
+import Control.Monad.Primitive
+import Control.Exception (assert)
+import Data.Array.IArray
+import Data.Array.ST (STUArray, newArray, runSTUArray, readArray, writeArray)
+import Data.Array.Unboxed (UArray)
+import Data.Vector.Unboxed.Mutable qualified as VUM
+import Data.Vector.Unboxed qualified as VU
+
+getInts :: IO [Int]
+getInts = unfoldr (BS.readInt . BS.dropWhile isSpace) <$> BS.getLine
+
+#ifndef ATCODER
+dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
+#else
+dbg :: Show a => a -> (); dbg = const ()
+#endif
+
+{-- Data.Buffer --}
+
+-- from https://github.com/cojna/iota/blob/master/src/Data/Buffer.hs
+data Buffer s a = Buffer
+  { bufferVars :: !(VUM.MVector s Int),
+    internalBuffer :: !(VUM.MVector s a),
+    internalBufferSize :: !Int
+  }
+
+_bufferFrontPos :: Int
+_bufferFrontPos = 0
+
+_bufferBackPos :: Int
+_bufferBackPos = 1
+
+-- type Queue s a = Buffer s a
+newBufferAsQueue :: (VU.Unbox a, PrimMonad m) => Int -> m (Buffer (PrimState m) a)
+newBufferAsQueue n = Buffer <$> VUM.replicate 2 0 <*> VUM.unsafeNew n <*> pure n
+
+-- type Deque s a = Buffer s a
+newBufferAsDeque :: (VU.Unbox a, PrimMonad m) => Int -> m (Buffer (PrimState m) a)
+newBufferAsDeque n =
+  Buffer
+    <$> VUM.replicate 2 n
+    <*> VUM.unsafeNew (2 * n)
+    <*> pure (2 * n)
+
+popFrontBuf :: (VU.Unbox a, PrimMonad m) => Buffer (PrimState m) a -> m (Maybe a)
+popFrontBuf Buffer {bufferVars, internalBuffer} = do
+  f <- VUM.unsafeRead bufferVars _bufferFrontPos
+  b <- VUM.unsafeRead bufferVars _bufferBackPos
+  if f < b
+    then do
+      VUM.unsafeWrite bufferVars _bufferFrontPos (f + 1)
+      pure <$> VUM.unsafeRead internalBuffer f
+    else return Nothing
+{-# INLINE popFrontBuf #-}
+
+pushFrontBuf :: (VU.Unbox a, PrimMonad m) => a -> Buffer (PrimState m) a -> m ()
+pushFrontBuf x Buffer {bufferVars, internalBuffer} = do
+  f <- VUM.unsafeRead bufferVars _bufferFrontPos
+  VUM.unsafeWrite bufferVars _bufferFrontPos (f - 1)
+  assert (f > 0) $ do
+    VUM.unsafeWrite internalBuffer (f - 1) x
+{-# INLINE pushFrontBuf #-}
+
+pushBackBuf :: (VU.Unbox a, PrimMonad m) => a -> Buffer (PrimState m) a -> m ()
+pushBackBuf x Buffer {bufferVars, internalBuffer, internalBufferSize} = do
+  b <- VUM.unsafeRead bufferVars _bufferBackPos
+  VUM.unsafeWrite bufferVars _bufferBackPos (b + 1)
+  assert (b < internalBufferSize) $ do
+    VUM.unsafeWrite internalBuffer b x
+{-# INLINE pushBackBuf #-}
+
+-- | /O(V + E)/
+bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
+bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
+  dist <- newArray b initial
+  queue <- newBufferAsQueue (rangeSize b)
+
+  forM_ v0s $ \(v0, d0) -> do
+    writeArray dist v0 d0
+    pushBackBuf v0 queue
+
+  aux queue dist
+  return dist
+  where
+    aux queue dist = do
+      !entry <- popFrontBuf queue
+
+      case entry of
+        Nothing -> return ()
+        Just v -> do
+          d <- readArray dist v
+          us <- filterM (fmap (== initial) . readArray dist) (nextStates v)
+
+          forM_ us $ \ !u -> do
+            writeArray dist u $! d + 1
+            pushBackBuf u queue
+
+          aux queue dist
+
+graphNeighbors :: Array Int (Int, Int) -> Int -> Int -> [Int]
+graphNeighbors graph d i = map fst $ filter (\(j, (xx, yy)) -> isPassable (xx, yy)) $ assocs graph
+  where
+    (y, x) = graph ! i
+    isPassable (ny, nx) = (nx - x) ^ 2 + (ny - y) ^ 2 <= d ^ 2
+
+
+main :: IO ()
+main = do
+  [n, d] <- getInts
+  xys <- replicateM n $ do
+    [x, y] <- getInts
+    pure (x, y)
+  let graph = listArray (1, n) xys :: Array Int (Int, Int)
+
+  let distArray = bfsWithBuffer (graphNeighbors graph d) (maxBound :: Int) (1, n) [(1, 0)]
+  let !_ = dbg distArray
+  let ans = map (\dist -> if dist == maxBound then "No" else "Yes") $ elems distArray
+  mapM_ putStrLn ans
+
