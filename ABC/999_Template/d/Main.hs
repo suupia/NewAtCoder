@@ -1,11 +1,11 @@
 {-# LANGUAGE CPP #-}
+
 import Data.ByteString.Char8 qualified as BS
-import Data.Char
-import Data.List
+import Data.Maybe
 import Debug.Trace (traceShow)
 
 getInts :: IO [Int]
-getInts = unfoldr (BS.readInt . BS.dropWhile isSpace) <$> BS.getLine
+getInts = map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
 
 #ifndef ATCODER
 dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
@@ -17,4 +17,4 @@ main :: IO ()
 main = do
   [n] <- getInts
   let !_ = dbg n
-  print n
+  return () 
