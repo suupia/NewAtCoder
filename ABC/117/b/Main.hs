@@ -16,5 +16,5 @@ dbg :: Show a => a -> (); dbg = const ()
 main :: IO ()
 main = do
   [n] <- getInts
-  let !_ = dbg n
-  return () 
+  ls <- getInts
+  putStrLn $ if sum ls - maximum ls > maximum ls then "Yes" else "No"

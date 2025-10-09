@@ -2,6 +2,8 @@
 
 import Data.ByteString.Char8 qualified as BS
 import Data.Maybe
+import Data.List
+import Data.Ord
 import Debug.Trace (traceShow)
 
 getInts :: IO [Int]
@@ -15,6 +17,9 @@ dbg :: Show a => a -> (); dbg = const ()
 
 main :: IO ()
 main = do
-  [n] <- getInts
-  let !_ = dbg n
-  return () 
+  [n, m] <- getInts
+  xs <- sort <$> getInts
+  let ys = zipWith (-) (tail xs) xs
+  let zs = drop (n - 1) . sortOn Down $ ys 
+  let ans = sum zs
+  print ans
