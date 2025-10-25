@@ -7,7 +7,8 @@ import qualified Data.Array.IArray as IA
 import Data.Array.Unboxed (UArray, listArray)
 import Control.Monad (replicateM)
 import Data.Char (isSpace)
-import Data.List (unfoldr)
+import Data.List
+import Data.Ord
 
 -- {{{ IO
 
@@ -105,5 +106,9 @@ dbg :: Show a => a -> (); dbg = const ()
 main :: IO ()
 main = do
   [n] <- getInts
-  let !_ = dbg n
-  return ()
+  as <- getInts
+  let bs = zip as [1..]
+  let cs = sortOn Down bs
+  let !_ = dbg cs
+  let ans = snd . (!! 1) $ cs
+  print ans

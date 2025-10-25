@@ -104,6 +104,10 @@ dbg :: Show a => a -> (); dbg = const ()
 
 main :: IO ()
 main = do
-  [n] <- getInts
-  let !_ = dbg n
-  return ()
+  [y] <- getInts
+  let ans = case () of
+        _ | y `mod` 4 /= 0 -> 365
+          | y `mod` 4 == 0 && y `mod` 100 /= 0 -> 366
+          | y `mod` 100 == 0 && y `mod` 400 /= 0 -> 365
+          | otherwise -> 366
+  print ans

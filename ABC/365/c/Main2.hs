@@ -102,9 +102,23 @@ dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
 dbg :: Show a => a -> (); dbg = const ()
 #endif
 
+-- チェック関数
+check :: [Int] -> Int -> Int -> Bool
+check as m x = (<= m) $ sum $ [min a x | a <- as]
+
+-- 二分探索関数
+binarySearch :: (Int -> Bool) -> Int -> Int -> Int
+binarySearch p l r
+  | l+1 == r = l
+  | p mid = binarySearch p mid r
+  | otherwise = binarySearch p l mid 
+  where
+    mid = (l + r) `div` 2
+
 main :: IO ()
 main = do
-  [n] <- getInts
-  let !_ = dbg n
-  return ()
-
+  [n, m] <- getInts
+  as <- getInts 
+  let l = 0
+      r = 3 * 10^9
+  putStr $ if sum as <= m then "infinite" else show $ binarySearch (check as m) l r

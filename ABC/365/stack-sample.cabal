@@ -26,6 +26,7 @@ source-repository head
 executable a-exe
   main-is: Main.hs
   other-modules:
+      Main2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -116,6 +117,7 @@ executable a-exe
 executable b-exe
   main-is: Main.hs
   other-modules:
+      Main2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -206,6 +208,7 @@ executable b-exe
 executable c-exe
   main-is: Main.hs
   other-modules:
+      Main2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -296,6 +299,7 @@ executable c-exe
 executable d-exe
   main-is: Main.hs
   other-modules:
+      Main2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
@@ -657,6 +661,7 @@ executable re-exe
   main-is: re.hs
   other-modules:
       Main
+      Main2
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample
