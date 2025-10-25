@@ -5,6 +5,7 @@ import qualified Data.Array.IArray     as IA
 import           Data.Array.Unboxed    (UArray)
 import qualified Data.ByteString.Char8 as BS
 import           Data.Char
+import           Data.Ix               (Ix)
 import qualified Data.List             as L
 import           Data.Maybe
 import           Debug.Trace           (traceShow)
@@ -109,6 +110,67 @@ binarySearch f l r = go l r
 
 -- }}}
 
+--- {{{ DP
+
+-- 畳み込みDP
+-- 時間的遷移時に、状態空間が前の状態を引き継ぐ (accum)
+-- ex) accumDP @UArray f max minBound (0, wx) [(0, 0)] wvs
+accumDP ::
+  ( IA.IArray a e,
+    Ix v,
+    Eq e,
+    Show e,
+    Show v,
+    Show (a v e),
+    Foldable t
+  ) =>
+  ((v, e) -> x -> [(v, e')]) -> -- 状態遷移関数 f v / x をみて v の次の遷移可能性を返す
+  (e -> e' -> e) -> -- 緩和の二項演算
+  e -> -- 初期値 (0, minBound, maxBound, False など)
+  (v, v) -> -- 状態空間の下界、上界
+  [(v, e')] -> -- 開始時点の状態
+  t x -> -- 入力 (時間遷移)
+  a v e -- Array or UArray
+accumDP f combine initial (l, u) v0s xs =
+  let dp = IA.accumArray combine initial (l, u) v0s
+   in L.foldl' transition dp xs
+  where
+    transition dp x =
+      IA.accum combine dp
+        $ concatMap (filter (IA.inRange (IA.bounds dp) . fst) . (`f` x)) (IA.assocs dp)
+      where
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- IA.assocs dp, acc /= initial])
+
+-- 畳み込みDP
+-- 時間的遷移時に、状態空間は前の状態を引き継がず都度リセットされる (accumArray)
+-- ex) accumArrayDP @UArray f max minBound (0, wx) [(0, 0)] wvs
+accumArrayDP ::
+  ( IA.IArray a e,
+    Ix v,
+    Eq e,
+    Show e,
+    Show v,
+    Show (a v e),
+    Foldable t
+  ) =>
+  ((v, e) -> x -> [(v, e')]) -> -- 状態遷移関数 f v / x をみて v の次の遷移可能性を返す
+  (e -> e' -> e) -> -- 緩和の二項演算
+  e -> -- 初期値 (0, minBound, maxBound, False など)
+  (v, v) -> -- 状態空間の下界、上界
+  [(v, e')] -> -- 開始時点の状態
+  t x -> -- 入力 (時間遷移)
+  a v e -- Array or UArray
+accumArrayDP f combine initial (l, u) v0s xs =
+  let dp = IA.accumArray combine initial (l, u) v0s
+   in L.foldl' transition dp xs
+  where
+    transition dp x =
+      IA.accumArray combine initial (l, u)
+        $ concatMap (filter (IA.inRange (IA.bounds dp) . fst) . (`f` x)) (IA.assocs dp)
+      where
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- IA.assocs dp, acc /= initial])
+--}}}
+
 -- {{{ Debug
 
 #ifndef ATCODER
@@ -118,6 +180,7 @@ dbg :: Show a => a -> (); dbg = const ()
 #endif
 
 -- }}}
+
 
 main :: IO ()
 main = do
