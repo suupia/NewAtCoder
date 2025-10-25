@@ -1,13 +1,13 @@
 {-# LANGUAGE CPP #-}
 
+import           Control.Monad
+import qualified Data.Array.IArray     as IA
+import           Data.Array.Unboxed    (UArray)
 import qualified Data.ByteString.Char8 as BS
-import Data.Maybe
-import Debug.Trace (traceShow)
-import qualified Data.Array.IArray as IA
-import Data.Array.Unboxed (UArray, listArray)
-import Control.Monad (replicateM)
-import Data.Char (isSpace)
-import Data.List (unfoldr)
+import           Data.Char
+import qualified Data.List             as L
+import           Data.Maybe
+import           Debug.Trace           (traceShow)
 
 -- {{{ IO
 
@@ -36,7 +36,7 @@ printTuple (i, j) = printList [i, j]
 getArray :: (IA.IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
 getArray reader = do
   bs <- BS.getLine
-  let parsed = unfoldr reader bs
+  let parsed = L.unfoldr reader bs
   let n = length parsed
   return $ IA.listArray (0, n - 1) parsed
 
@@ -50,7 +50,7 @@ getIntegerArray = getArray (BS.readInteger . BS.dropWhile isSpace)
 getIntGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Int)
 getIntGrid b@((s, _), (h, _)) = do
   xs <- replicateM (h + 1 - s) getInts
-  return (listArray b $ concat xs)
+  return (IA.listArray b $ concat xs)
 
 -- }}}
 
@@ -94,13 +94,30 @@ lowerBound s key = go (lo, hi + 1)
                 then go (m, r)
                 else go (l, m)
 
+-- | General-purpose binary search on integer domain.
+--   Finds the largest x in [l, r) such that f x == True.
+binarySearch :: (Integral a) => (a -> Bool) -> a -> a -> a
+binarySearch f l r = go l r
+  where
+    go l r
+      | l + 1 == r = l
+      | otherwise =
+          let m = (l + r) `div` 2
+           in if f m
+                then go m r
+                else go l m
+
 -- }}}
+
+-- {{{ Debug
 
 #ifndef ATCODER
 dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
 #else
 dbg :: Show a => a -> (); dbg = const ()
 #endif
+
+-- }}}
 
 main :: IO ()
 main = do
