@@ -8,6 +8,9 @@ import           Data.Char
 import           Data.Ix               (Ix)
 import qualified Data.List             as L
 import           Data.Maybe
+import qualified Data.Vector           as V
+import qualified Data.Vector.Unboxed   as VU
+import qualified Data.Vector.Algorithms.Intro as VAIT
 import           Debug.Trace           (traceShow)
 
 -- {{{ IO
@@ -65,48 +68,35 @@ countBy predicate = foldr (\a acc -> if predicate a then acc + 1 else acc) 0
 
 -- {{{ Bound Search
 
--- | Given a sorted array @s@ and a value @key@, find the smallest index @i@
---   such that @s!i > key@. If no such index exists, return @hi+1@.
-upperBound :: (IA.IArray a e, Ord e) => a Int e -> e -> Int
-upperBound s key = go (lo, hi + 1)
+-- | lowerBound lo hi f
+--   Find the smallest value x ∈ [lo, hi) such that f x == True.
+--   If no such x exists, returns hi.
+--   ex) x x o o o
+lowerBound :: (Integral a) => a -> a -> (a -> Bool) -> a
+lowerBound lo hi f = go lo hi
   where
-    (lo, hi) = IA.bounds s
-    go (l, r)
-      | s IA.! l > key = l
-      | l + 1 == r = r
+    go l r
+      | l >= r = r
       | otherwise =
           let m = (l + r) `div` 2
-           in if s IA.! m <= key
-                then go (m, r)
-                else go (l, m)
+           in if f m
+                then go l m -- shrink right if True
+                else go (m + 1) r -- move right if False
 
--- | Given a sorted array @s@ and a value @key@, find the smallest index @i@
---   such that @s!i >= key@. If no such index exists, return @hi+1@.
-lowerBound :: (IA.IArray a e, Ord e) => a Int e -> e -> Int
-lowerBound s key = go (lo, hi + 1)
-  where
-    (lo, hi) = IA.bounds s
-    go (l, r)
-      | s IA.! l >= key = l
-      | l + 1 == r = r
-      | otherwise =
-          let m = (l + r) `div` 2
-           in if s IA.! m < key
-                then go (m, r)
-                else go (l, m)
-
--- | General-purpose binary search on integer domain.
---   Finds the largest x in [l, r) such that f x == True.
-binarySearch :: (Integral a) => (a -> Bool) -> a -> a -> a
-binarySearch f l r = go l r
+-- | upperBound lo hi f
+--   Find the largest value x ∈ [lo, hi) such that f x == True.
+--   If all are False, returns lo - 1.
+--   ex) o o o x x
+upperBound :: (Integral a) => a -> a -> (a -> Bool) -> a
+upperBound lo hi f = go lo hi
   where
     go l r
       | l + 1 == r = l
       | otherwise =
           let m = (l + r) `div` 2
            in if f m
-                then go m r
-                else go l m
+                then go m r -- move right while True
+                else go l m -- shrink right if False
 
 -- }}}
 
@@ -136,8 +126,8 @@ accumDP f combine initial (l, u) v0s xs =
    in L.foldl' transition dp xs
   where
     transition dp x =
-      IA.accum combine dp
-        $ concatMap (filter (IA.inRange (IA.bounds dp) . fst) . (`f` x)) (IA.assocs dp)
+      IA.accum combine dp $
+        concatMap (filter (IA.inRange (IA.bounds dp) . fst) . (`f` x)) (IA.assocs dp)
       where
         !_ = dbg ("dp", [(v, acc) | (v, acc) <- IA.assocs dp, acc /= initial])
 
@@ -165,11 +155,12 @@ accumArrayDP f combine initial (l, u) v0s xs =
    in L.foldl' transition dp xs
   where
     transition dp x =
-      IA.accumArray combine initial (l, u)
-        $ concatMap (filter (IA.inRange (IA.bounds dp) . fst) . (`f` x)) (IA.assocs dp)
+      IA.accumArray combine initial (l, u) $
+        concatMap (filter (IA.inRange (IA.bounds dp) . fst) . (`f` x)) (IA.assocs dp)
       where
         !_ = dbg ("dp", [(v, acc) | (v, acc) <- IA.assocs dp, acc /= initial])
---}}}
+
+-- }}}
 
 -- {{{ Debug
 
