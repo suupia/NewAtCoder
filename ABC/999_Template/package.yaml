@@ -126,9 +126,18 @@ executables:
   a-exe:
     source-dirs: "a"
     main: Main.hs
+  a-gksato-exe:
+    source-dirs: "a"
+    main: Copy_Gksato.hs
+  a-toyboot4e-exe:
+    source-dirs: "a"
+    main: Copy_Toyboot4e.hs
   a-oceajigger-exe:
     source-dirs: "a"
-    main: Oceajigger.hs
+    main: Copy_Oceajigger.hs
+  a-alisol-exe:
+    source-dirs: "a"
+    main: Copy_Alisol.hs
   a-re1-exe:
     source-dirs: "a"
     main: Re1.hs
@@ -145,9 +154,18 @@ executables:
   b-exe:
     source-dirs: "b"
     main: Main.hs
+  b-gksato-exe:
+    source-dirs: "b"
+    main: Copy_Gksato.hs
+  b-toyboot4e-exe:
+    source-dirs: "b"
+    main: Copy_Toyboot4e.hs
   b-oceajigger-exe:
     source-dirs: "b"
-    main: Oceajigger.hs
+    main: Copy_Oceajigger.hs
+  b-alisol-exe:
+    source-dirs: "b"
+    main: Copy_Alisol.hs
   b-re1-exe:
     source-dirs: "b"
     main: Re1.hs
@@ -164,9 +182,18 @@ executables:
   c-exe:
     source-dirs: "c"
     main: Main.hs
+  c-gksato-exe:
+    source-dirs: "c"
+    main: Copy_Gksato.hs
+  c-toyboot4e-exe:
+    source-dirs: "c"
+    main: Copy_Toyboot4e.hs
   c-oceajigger-exe:
     source-dirs: "c"
-    main: Oceajigger.hs
+    main: Copy_Oceajigger.hs
+  c-alisol-exe:
+    source-dirs: "c"
+    main: Copy_Alisol.hs
   c-re1-exe:
     source-dirs: "c"
     main: Re1.hs
@@ -183,9 +210,18 @@ executables:
   d-exe:
     source-dirs: "d"
     main: Main.hs
+  d-gksato-exe:
+    source-dirs: "d"
+    main: Copy_Gksato.hs
+  d-toyboot4e-exe:
+    source-dirs: "d"
+    main: Copy_Toyboot4e.hs
   d-oceajigger-exe:
     source-dirs: "d"
-    main: Oceajigger.hs
+    main: Copy_Oceajigger.hs
+  d-alisol-exe:
+    source-dirs: "d"
+    main: Copy_Alisol.hs
   d-re1-exe:
     source-dirs: "d"
     main: Re1.hs
@@ -202,9 +238,18 @@ executables:
   e-exe:
     source-dirs: "e"
     main: Main.hs
+  e-gksato-exe:
+    source-dirs: "e"
+    main: Copy_Gksato.hs
+  e-toyboot4e-exe:
+    source-dirs: "e"
+    main: Copy_Toyboot4e.hs
   e-oceajigger-exe:
     source-dirs: "e"
-    main: Oceajigger.hs
+    main: Copy_Oceajigger.hs
+  e-alisol-exe:
+    source-dirs: "e"
+    main: Copy_Alisol.hs
   e-re1-exe:
     source-dirs: "e"
     main: Re1.hs
@@ -221,9 +266,18 @@ executables:
   f-exe:
     source-dirs: "f"
     main: Main.hs
+  f-gksato-exe:
+    source-dirs: "f"
+    main: Copy_Gksato.hs
+  f-toyboot4e-exe:
+    source-dirs: "f"
+    main: Copy_Toyboot4e.hs
   f-oceajigger-exe:
     source-dirs: "f"
-    main: Oceajigger.hs
+    main: Copy_Oceajigger.hs
+  f-alisol-exe:
+    source-dirs: "f"
+    main: Copy_Alisol.hs
   f-re1-exe:
     source-dirs: "f"
     main: Re1.hs
@@ -240,9 +294,18 @@ executables:
   g-exe:
     source-dirs: "g"
     main: Main.hs
+  g-gksato-exe:
+    source-dirs: "g"
+    main: Copy_Gksato.hs
+  g-toyboot4e-exe:
+    source-dirs: "g"
+    main: Copy_Toyboot4e.hs
   g-oceajigger-exe:
     source-dirs: "g"
-    main: Oceajigger.hs
+    main: Copy_Oceajigger.hs
+  g-alisol-exe:
+    source-dirs: "g"
+    main: Copy_Alisol.hs
   g-re1-exe:
     source-dirs: "g"
     main: Re1.hs
@@ -252,7 +315,6 @@ executables:
   g-re3-exe:
     source-dirs: "g"
     main: Re3.hs
-
 
 # tests:
 #   stack-sample-test:

@@ -1,16 +1,18 @@
 {-# LANGUAGE CPP #-}
 
 import           Control.Monad
-import           Data.Array            (Array)
-import qualified Data.Array.IArray     as IA
-import           Data.Array.Unboxed    (UArray)
-import qualified Data.ByteString.Char8 as BS
+import qualified Data.Array.IArray            as IA
+import           Data.Array.Unboxed           (UArray)
+import           Data.Bool
+import qualified Data.ByteString.Char8        as BS
 import           Data.Char
-import           Data.Ix               (Ix)
-import qualified Data.List             as L
-import qualified Data.Map              as M
+import           Data.Ix                      (Ix)
+import qualified Data.List                    as L
 import           Data.Maybe
-import           Debug.Trace           (traceShow)
+import qualified Data.Vector                  as V
+import qualified Data.Vector.Algorithms.Intro as VAIT
+import qualified Data.Vector.Unboxed          as VU
+import           Debug.Trace                  (traceShow)
 
 -- {{{ IO
 
@@ -30,6 +32,9 @@ printList = putStrLn . unwords . map show
 
 printTuple :: (Show a) => (a, a) -> IO ()
 printTuple (i, j) = printList [i, j]
+
+printYn :: Bool -> IO ()
+printYn = putStrLn . bool "No" "Yes"
 
 -- }}}
 
@@ -67,47 +72,35 @@ countBy predicate = foldr (\a acc -> if predicate a then acc + 1 else acc) 0
 
 -- {{{ Bound Search
 
--- | Given a sorted array @s@ and a value @key@, find the smallest index @i@
---   such that @s!i > key@. If no such index exists, return @hi+1@.
-upperBound :: (IA.IArray a e, Ord e) => a Int e -> e -> Int
-upperBound s key = go (lo, hi + 1)
-  where
-    (lo, hi) = IA.bounds s
-    go (l, r)
-      | s IA.! l > key = l
-      | l + 1 == r = r
-      | otherwise =
-          let m = (l + r) `div` 2
-           in if s IA.! m <= key
-                then go (m, r)
-                else go (l, m)
-
--- | Given a sorted array @s@ and a value @key@, find the smallest index @i@
---   such that @s!i >= key@. If no such index exists, return @hi+1@.
-lowerBound :: (IA.IArray a e, Ord e) => a Int e -> e -> Int -> Int -> Int
-lowerBound s key l r = go (l, r + 1)
-  where
-    go (l, r)
-      | s IA.! l >= key = l
-      | l + 1 == r = r
-      | otherwise =
-          let m = (l + r) `div` 2
-           in if s IA.! m < key
-                then go (m, r)
-                else go (l, m)
-
--- | General-purpose binary search on integer domain.
---   Finds the largest x in [l, r) such that f x == True.
-binarySearch :: (Integral a) => (a -> Bool) -> a -> a -> a
-binarySearch f l r = go l r
+-- | lowerBound lo hi f
+--   Find the smallest value x ∈ [lo, hi) such that f x == True.
+--   If no such x exists, returns hi.
+--   ex) x x o o o
+lowerBound :: (Integral a) => a -> a -> (a -> Bool) -> a
+lowerBound lo hi f = go lo hi
   where
     go l r
-      | l + 1 == r = r
+      | l >= r = r
       | otherwise =
           let m = (l + r) `div` 2
            in if f m
-                then go l m
-                else go m r
+                then go l m -- shrink right if True
+                else go (m + 1) r -- move right if False
+
+-- | upperBound lo hi f
+--   Find the largest value x ∈ [lo, hi) such that f x == True.
+--   If all are False, returns lo - 1.
+--   ex) o o o x x
+upperBound :: (Integral a) => a -> a -> (a -> Bool) -> a
+upperBound lo hi f = go lo hi
+  where
+    go l r
+      | l + 1 == r = l
+      | otherwise =
+          let m = (l + r) `div` 2
+           in if f m
+                then go m r -- move right while True
+                else go l m -- shrink right if False
 
 -- }}}
 
@@ -183,39 +176,37 @@ dbg :: Show a => a -> (); dbg = const ()
 
 -- }}}
 
-{-- Run Length --}
-rle :: (Eq a) => [a] -> [(a, Int)]
-rle = map (\x -> (head x, length x)) . L.group
+lowerBoundDiff lo hi sv i c = lowerBound lo hi (\j -> sv VU.! j - sv VU.! i >= c)
 
 main :: IO ()
 main = do
-  [n', m, c'] <- getIntegers
-  let n = fromIntegral n' :: Int
-  let c = fromIntegral c' :: Int
-  as <- L.sort <$> getIntegers
-  let xs = rle as
-  let !_ = dbg ("xs", xs)
-  let ys = xs ++ xs
-  let !_ = dbg ("ys", ys)
-  let zs = scanl (+) 0 (map snd ys)
-  let !_ = dbg zs
-  let m = 2 * n + 1
-  let ws = IA.listArray (0, m) zs :: UArray Int Int
-  let cs =
-        map
-          ( \i ->
-              binarySearch
-                ( \j ->
-                    let wr = ws IA.! j
-                        wl = ws IA.! i
-                        !_ = dbg ("i", i, "j", j, "wr", wr, "wl", wl, "wr - wl", wr - wl)
-                     in wr - wl >= c
-                )
-                i
-                m
-          )
-          [0 .. n - 1]
-  let !_ = dbg cs
+  [n, m, c] <- getInts
+  al <- getInts
+  let av = VU.modify VAIT.sort . VU.fromList $ al
+  let gv = V.fromList . VU.group $ av
+  let k = V.length gv
+  let poss = VU.convert $ V.map VU.head gv :: VU.Vector Int
+  let cnts = VU.convert $ V.map VU.length gv :: VU.Vector Int
 
-  let !_ = dbg n
-  return ()
+  let cnts2 = VU.concat [cnts, cnts]
+  let sv = VU.scanl' (+) 0 cnts2
+      hiSv = VU.length sv - 1
+
+  let bs = VU.generate k $ \i -> lowerBoundDiff (i + 1) hiSv sv i c
+  let gaps = VU.generate k $ \i ->
+        bool
+          (poss VU.! i - poss VU.! (i - 1)) -- False: 通常ケース
+          (poss VU.! 0 + m - poss VU.! (k - 1)) -- True : i == 0 のとき
+          (i == 0)
+
+  let total =
+        VU.ifoldl'
+          ( \acc i g ->
+              let j = bs VU.! i
+                  xi = sv VU.! j - sv VU.! i
+               in acc + g * xi
+          )
+          0
+          gaps
+
+  print total

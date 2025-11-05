@@ -1,17 +1,18 @@
 {-# LANGUAGE CPP #-}
 
 import           Control.Monad
-import qualified Data.Array.IArray     as IA
-import           Data.Array.Unboxed    (UArray)
-import qualified Data.ByteString.Char8 as BS
+import qualified Data.Array.IArray            as IA
+import           Data.Array.Unboxed           (UArray)
+import           Data.Bool
+import qualified Data.ByteString.Char8        as BS
 import           Data.Char
-import           Data.Ix               (Ix)
-import qualified Data.List             as L
+import           Data.Ix                      (Ix)
+import qualified Data.List                    as L
 import           Data.Maybe
-import qualified Data.Vector           as V
-import qualified Data.Vector.Unboxed   as VU
+import qualified Data.Vector                  as V
 import qualified Data.Vector.Algorithms.Intro as VAIT
-import           Debug.Trace           (traceShow)
+import qualified Data.Vector.Unboxed          as VU
+import           Debug.Trace                  (traceShow)
 
 -- {{{ IO
 
@@ -31,6 +32,9 @@ printList = putStrLn . unwords . map show
 
 printTuple :: (Show a) => (a, a) -> IO ()
 printTuple (i, j) = printList [i, j]
+
+printYn :: Bool -> IO ()
+printYn = putStrLn . bool "No" "Yes"
 
 -- }}}
 
@@ -173,49 +177,37 @@ dbg :: Show a => a -> (); dbg = const ()
 -- }}}
 
 
-lowerBoundDiff :: (Ord a, Num a, VU.Unbox a) =>
-                    VU.Vector a -> Int -> Int -> Int -> a -> Int
 lowerBoundDiff ws i lo hi c = lowerBound lo hi (\j -> ws VU.! j - ws VU.! i >= c)
-    
 
 main :: IO ()
 main = do
   [n, m, c] <- getInts
-  asList <- getInts
-  -- as: Unboxed に詰めて in-place sort
-  let as0 = VU.fromListN n asList
-      as  = VU.modify VAIT.sort as0
-
-  -- RLE: VU.group → (pos,count) の Unboxed ベクタ化
-  let grps :: V.Vector (VU.Vector Int)
-      grps = V.fromList (VU.group as)
+  al <- getInts
+  let av = VU.modify VAIT.sort . VU.fromList $ al
+  let grps = V.fromList . VU.group $ av
       k = V.length grps
-      poss = VU.generate k (\i -> VU.head (grps V.! i))
-      cnts = VU.generate k (\i -> VU.length (grps V.! i))
+      poss = VU.convert $ V.map VU.head grps
+      cnts = VU.convert $ V.map VU.length grps
 
-  -- 2周ぶんの累積和（長さ 2k+1）
   let cnts2 = VU.concat [cnts, cnts]
-      ws    = VU.scanl' (+) 0 cnts2  -- len = 2k+1
-      hiWs  = VU.length ws - 1       -- = 2k
+      ws = VU.scanl' (+) 0 cnts2
+      hiWs = VU.length ws - 1
 
-  -- 各 i について j を二分探索
-  let cs = VU.generate k $ \i ->
-             lowerBoundDiff ws i (i+1) hiWs c
-
-  -- gap の計算（k 要素）
+  let cs = VU.generate k $ \i -> lowerBoundDiff ws i (i + 1) hiWs c
   let gaps = VU.generate k $ \i ->
-               if i == 0
-                 then poss VU.! 0
-                      + m
-                      - poss VU.! (k-1)
-                 else poss VU.! i
-                      - poss VU.! (i-1)
+        bool
+          (poss VU.! i - poss VU.! (i - 1)) -- False: 通常ケース
+          (poss VU.! 0 + m - poss VU.! (k - 1)) -- True : i == 0 のとき
+          (i == 0)
 
-  -- 合計: Σ_i gap[i] * (ws[j]-ws[i])
   let total =
-        VU.ifoldl' (\acc i g ->
-          let j  = cs VU.! i
-              xi = ws VU.! j - ws VU.! i
-          in acc + g * xi) 0 gaps
+        VU.ifoldl'
+          ( \acc i g ->
+              let j = cs VU.! i
+                  xi = ws VU.! j - ws VU.! i
+               in acc + g * xi
+          )
+          0
+          gaps
 
   print total
