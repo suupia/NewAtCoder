@@ -22,11 +22,112 @@ source-repository head
   type: git
   location: https://github.com/githubuser/stack-sample
 
+executable a-alisol-exe
+  main-is: Copy_Alisol.hs
+  other-modules:
+      Ans
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      a
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
 executable a-ans-exe
   main-is: Ans.hs
   other-modules:
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
-      Oceajigger
       Re1
       Re2
       Re3
@@ -121,7 +222,108 @@ executable a-exe
   main-is: Main.hs
   other-modules:
       Ans
-      Oceajigger
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      a
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable a-gksato-exe
+  main-is: Copy_Gksato.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
       Re1
       Re2
       Re3
@@ -213,9 +415,12 @@ executable a-exe
   default-language: GHC2021
 
 executable a-oceajigger-exe
-  main-is: Oceajigger.hs
+  main-is: Copy_Oceajigger.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Toyboot4e
       Main
       Re1
       Re2
@@ -311,8 +516,11 @@ executable a-re1-exe
   main-is: Re1.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
-      Oceajigger
       Re2
       Re3
       Paths_stack_sample
@@ -406,8 +614,11 @@ executable a-re2-exe
   main-is: Re2.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
-      Oceajigger
       Re1
       Re3
       Paths_stack_sample
@@ -501,8 +712,11 @@ executable a-re3-exe
   main-is: Re3.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
-      Oceajigger
       Re1
       Re2
       Paths_stack_sample
@@ -592,9 +806,210 @@ executable a-re3-exe
     , xhtml
   default-language: GHC2021
 
+executable a-toyboot4e-exe
+  main-is: Copy_Toyboot4e.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Main
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      a
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable b-alisol-exe
+  main-is: Copy_Alisol.hs
+  other-modules:
+      Ans
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      b
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
 executable b-ans-exe
   main-is: Ans.hs
   other-modules:
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -691,6 +1106,109 @@ executable b-exe
   main-is: Main.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      b
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable b-gksato-exe
+  main-is: Copy_Gksato.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
       Oceajigger
       Re1
       Re2
@@ -783,10 +1301,14 @@ executable b-exe
   default-language: GHC2021
 
 executable b-oceajigger-exe
-  main-is: Oceajigger.hs
+  main-is: Copy_Oceajigger.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Toyboot4e
       Main
+      Oceajigger
       Re1
       Re2
       Re3
@@ -881,6 +1403,10 @@ executable b-re1-exe
   main-is: Re1.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re2
@@ -976,6 +1502,10 @@ executable b-re2-exe
   main-is: Re2.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -1071,6 +1601,10 @@ executable b-re3-exe
   main-is: Re3.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -1162,9 +1696,211 @@ executable b-re3-exe
     , xhtml
   default-language: GHC2021
 
+executable b-toyboot4e-exe
+  main-is: Copy_Toyboot4e.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      b
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable c-alisol-exe
+  main-is: Copy_Alisol.hs
+  other-modules:
+      Ans
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      c
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
 executable c-ans-exe
   main-is: Ans.hs
   other-modules:
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -1261,6 +1997,109 @@ executable c-exe
   main-is: Main.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      c
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable c-gksato-exe
+  main-is: Copy_Gksato.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
       Oceajigger
       Re1
       Re2
@@ -1353,10 +2192,14 @@ executable c-exe
   default-language: GHC2021
 
 executable c-oceajigger-exe
-  main-is: Oceajigger.hs
+  main-is: Copy_Oceajigger.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Toyboot4e
       Main
+      Oceajigger
       Re1
       Re2
       Re3
@@ -1451,6 +2294,10 @@ executable c-re1-exe
   main-is: Re1.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re2
@@ -1546,6 +2393,10 @@ executable c-re2-exe
   main-is: Re2.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -1641,6 +2492,10 @@ executable c-re3-exe
   main-is: Re3.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -1732,9 +2587,211 @@ executable c-re3-exe
     , xhtml
   default-language: GHC2021
 
+executable c-toyboot4e-exe
+  main-is: Copy_Toyboot4e.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      c
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable d-alisol-exe
+  main-is: Copy_Alisol.hs
+  other-modules:
+      Ans
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      d
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
 executable d-ans-exe
   main-is: Ans.hs
   other-modules:
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -1831,6 +2888,109 @@ executable d-exe
   main-is: Main.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      d
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable d-gksato-exe
+  main-is: Copy_Gksato.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
       Oceajigger
       Re1
       Re2
@@ -1923,10 +3083,14 @@ executable d-exe
   default-language: GHC2021
 
 executable d-oceajigger-exe
-  main-is: Oceajigger.hs
+  main-is: Copy_Oceajigger.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Toyboot4e
       Main
+      Oceajigger
       Re1
       Re2
       Re3
@@ -2021,6 +3185,10 @@ executable d-re1-exe
   main-is: Re1.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re2
@@ -2116,6 +3284,10 @@ executable d-re2-exe
   main-is: Re2.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -2211,6 +3383,10 @@ executable d-re3-exe
   main-is: Re3.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -2302,9 +3478,211 @@ executable d-re3-exe
     , xhtml
   default-language: GHC2021
 
+executable d-toyboot4e-exe
+  main-is: Copy_Toyboot4e.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      d
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable e-alisol-exe
+  main-is: Copy_Alisol.hs
+  other-modules:
+      Ans
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      e
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
 executable e-ans-exe
   main-is: Ans.hs
   other-modules:
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -2401,6 +3779,109 @@ executable e-exe
   main-is: Main.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      e
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable e-gksato-exe
+  main-is: Copy_Gksato.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
       Oceajigger
       Re1
       Re2
@@ -2493,10 +3974,14 @@ executable e-exe
   default-language: GHC2021
 
 executable e-oceajigger-exe
-  main-is: Oceajigger.hs
+  main-is: Copy_Oceajigger.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Toyboot4e
       Main
+      Oceajigger
       Re1
       Re2
       Re3
@@ -2591,6 +4076,10 @@ executable e-re1-exe
   main-is: Re1.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re2
@@ -2686,6 +4175,10 @@ executable e-re2-exe
   main-is: Re2.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -2781,6 +4274,10 @@ executable e-re3-exe
   main-is: Re3.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -2872,9 +4369,211 @@ executable e-re3-exe
     , xhtml
   default-language: GHC2021
 
+executable e-toyboot4e-exe
+  main-is: Copy_Toyboot4e.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      e
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable f-alisol-exe
+  main-is: Copy_Alisol.hs
+  other-modules:
+      Ans
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      f
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
 executable f-ans-exe
   main-is: Ans.hs
   other-modules:
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -2971,6 +4670,109 @@ executable f-exe
   main-is: Main.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      f
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable f-gksato-exe
+  main-is: Copy_Gksato.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
       Oceajigger
       Re1
       Re2
@@ -3063,10 +4865,14 @@ executable f-exe
   default-language: GHC2021
 
 executable f-oceajigger-exe
-  main-is: Oceajigger.hs
+  main-is: Copy_Oceajigger.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Toyboot4e
       Main
+      Oceajigger
       Re1
       Re2
       Re3
@@ -3161,6 +4967,10 @@ executable f-re1-exe
   main-is: Re1.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re2
@@ -3256,6 +5066,10 @@ executable f-re2-exe
   main-is: Re2.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -3351,6 +5165,10 @@ executable f-re3-exe
   main-is: Re3.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -3442,9 +5260,211 @@ executable f-re3-exe
     , xhtml
   default-language: GHC2021
 
+executable f-toyboot4e-exe
+  main-is: Copy_Toyboot4e.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      f
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable g-alisol-exe
+  main-is: Copy_Alisol.hs
+  other-modules:
+      Ans
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      g
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
 executable g-ans-exe
   main-is: Ans.hs
   other-modules:
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -3541,6 +5561,109 @@ executable g-exe
   main-is: Main.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Oceajigger
+      Re1
+      Re2
+      Re3
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      g
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable g-gksato-exe
+  main-is: Copy_Gksato.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Oceajigger
+      Copy_Toyboot4e
+      Main
       Oceajigger
       Re1
       Re2
@@ -3633,10 +5756,14 @@ executable g-exe
   default-language: GHC2021
 
 executable g-oceajigger-exe
-  main-is: Oceajigger.hs
+  main-is: Copy_Oceajigger.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Toyboot4e
       Main
+      Oceajigger
       Re1
       Re2
       Re3
@@ -3731,6 +5858,10 @@ executable g-re1-exe
   main-is: Re1.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re2
@@ -3826,6 +5957,10 @@ executable g-re2-exe
   main-is: Re2.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
@@ -3921,10 +6056,113 @@ executable g-re3-exe
   main-is: Re3.hs
   other-modules:
       Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Copy_Toyboot4e
       Main
       Oceajigger
       Re1
       Re2
+      Paths_stack_sample
+  autogen-modules:
+      Paths_stack_sample
+  hs-source-dirs:
+      g
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      Cabal
+    , Cabal-syntax
+    , QuickCheck
+    , adjunctions
+    , array
+    , attoparsec
+    , base
+    , bifunctors
+    , binary
+    , bitvec
+    , bytestring
+    , comonad
+    , containers
+    , contravariant
+    , deepseq
+    , directory
+    , distributive
+    , exceptions
+    , extra
+    , fgl
+    , filepath
+    , free
+    , ghc-bignum
+    , ghc-boot-th
+    , ghc-prim
+    , hashable
+    , heaps
+    , indexed-traversable
+    , indexed-traversable-instances
+    , integer-gmp
+    , integer-logarithms
+    , kan-extensions
+    , lens
+    , linear-base
+    , list-t
+    , massiv
+    , megaparsec
+    , mono-traversable
+    , mtl
+    , mutable-containers
+    , mwc-random
+    , parallel
+    , parsec
+    , parser-combinators
+    , pretty
+    , primitive
+    , process
+    , profunctors
+    , psqueues
+    , random
+    , reflection
+    , regex-tdfa
+    , safe-exceptions
+    , scientific
+    , semialign
+    , semigroupoids
+    , split
+    , stm
+    , strict
+    , strict-lens
+    , tagged
+    , template-haskell
+    , text
+    , tf-random
+    , these
+    , these-lens
+    , time
+    , transformers
+    , trifecta
+    , unboxing-vector
+    , unix
+    , unordered-containers
+    , utility-ht
+    , vector
+    , vector-algorithms
+    , vector-stream
+    , vector-th-unbox
+    , xhtml
+  default-language: GHC2021
+
+executable g-toyboot4e-exe
+  main-is: Copy_Toyboot4e.hs
+  other-modules:
+      Ans
+      Copy_Alisol
+      Copy_Gksato
+      Copy_Oceajigger
+      Main
+      Oceajigger
+      Re1
+      Re2
+      Re3
       Paths_stack_sample
   autogen-modules:
       Paths_stack_sample

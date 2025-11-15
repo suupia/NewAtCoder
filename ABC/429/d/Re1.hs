@@ -1,13 +1,173 @@
 {-# LANGUAGE CPP #-}
 
-import qualified Data.ByteString.Char8 as BS
-import           Data.Maybe
-import qualified Data.List as L
-import qualified Data.Vector.Unboxed as VU
-import qualified Data.Vector as V
-import qualified Data.Vector.Algorithms.Intro as VAIT
 import           Control.Monad
-import           Debug.Trace (traceShow)
+import           Control.Monad.ST
+import qualified Data.Array.IArray            (IArray)
+import qualified Data.Array.IArray            as A
+import           Data.Array.Unboxed           (UArray)
+import           Data.Bool
+import qualified Data.ByteString.Char8        as BS
+import           Data.Char
+import           Data.HashMap.Strict          (HashMap)
+import qualified Data.HashMap.Strict          as HashMap
+import           Data.Ix                      (Ix)
+import qualified Data.List                    as L
+import           Data.Map.Strict              (Map)
+import qualified Data.Map.Strict              as Map
+import           Data.Maybe
+import           Data.Set                     (Set)
+import qualified Data.Set                     as Set
+import qualified Data.Vector                  as V
+import qualified Data.Vector.Algorithms.Intro as VAIT
+import qualified Data.Vector.Unboxed          as VU
+import           Debug.Trace                  (traceShow)
+
+-- {{{ IO
+
+getInts :: IO [Int]
+getInts = map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
+
+getIntegers :: IO [Integer]
+getIntegers = map (fst . fromJust . BS.readInteger) . BS.words <$> BS.getLine
+
+getTuple :: IO (Int, Int)
+getTuple = do
+  [a, b] <- getInts
+  return (a, b)
+
+-- | Generalized Array Reader using a ByteString parser
+getArray :: (A.IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
+getArray reader = do
+  bs <- BS.getLine
+  let parsed = L.unfoldr reader bs
+  let n = length parsed
+  return $ A.listArray (0, n - 1) parsed
+
+getIntArray :: (A.IArray a Int) => IO (a Int Int)
+getIntArray = getArray (BS.readInt . BS.dropWhile isSpace)
+
+getIntegerArray :: (A.IArray a Integer) => IO (a Int Integer)
+getIntegerArray = getArray (BS.readInteger . BS.dropWhile isSpace)
+
+-- | Get a 2D integer grid as a UArray
+getIntGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Int)
+getIntGrid b@((s, _), (h, _)) = do
+  xs <- replicateM (h + 1 - s) getInts
+  return (A.listArray b $ concat xs)
+
+getCharGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Char)
+getCharGrid b@((s, _), (h, _)) = do
+  xs <- replicateM (h + 1 - s) BS.getLine
+  return (A.listArray @UArray b $ BS.unpack $ BS.concat xs)
+
+printList :: (Show a) => [a] -> IO ()
+printList = putStrLn . unwords . map show
+
+printTuple :: (Show a) => (a, a) -> IO ()
+printTuple (i, j) = printList [i, j]
+
+printYn :: Bool -> IO ()
+printYn = putStrLn . bool "No" "Yes"
+
+-- }}}
+
+-- {{{ List
+
+-- | Count the number of elements satisfying a predicate
+countBy :: (Foldable t) => (e -> Bool) -> t e -> Int
+countBy predicate = foldr (\a acc -> if predicate a then acc + 1 else acc) 0
+
+-- }}}
+
+-- {{{ Binary Search
+
+-- 最初の True（なければ hi）
+firstTrue :: (Integral a) => a -> a -> (a -> Bool) -> a
+firstTrue lo hi f = go lo hi
+  where
+    go l r
+      | l >= r = r
+      | otherwise =
+          let m = (l + r) `div` 2
+           in if f m then go l m else go (m + 1) r
+
+-- 最初の False（なければ hi)
+firstFalse :: (Integral a) => a -> a -> (a -> Bool) -> a
+firstFalse lo hi f = firstTrue lo hi (not . f)
+
+-- 最後の True（なければ lo - 1）
+lastTrue :: (Integral a) => a -> a -> (a -> Bool) -> a
+lastTrue lo hi f = firstFalse lo hi f - 1
+
+-- 最後の False（なければ lo - 1）
+lastFalse :: (Integral a) => a -> a -> (a -> Bool) -> a
+lastFalse lo hi f = firstTrue lo hi f - 1
+
+-- }}}
+
+--- {{{ DP
+
+-- 畳み込みDP
+-- 時間的遷移時に、状態空間が前の状態を引き継ぐ (accum)
+-- ex) accumDP @UArray f max minBound (0, wx) [(0, 0)] wvs
+accumDP ::
+  ( A.IArray a e,
+    Ix v,
+    Eq e,
+    Show e,
+    Show v,
+    Show (a v e),
+    Foldable t
+  ) =>
+  ((v, e) -> x -> [(v, e')]) -> -- 状態遷移関数 f v / x をみて v の次の遷移可能性を返す
+  (e -> e' -> e) -> -- 緩和の二項演算
+  e -> -- 初期値 (0, minBound, maxBound, False など)
+  (v, v) -> -- 状態空間の下界、上界
+  [(v, e')] -> -- 開始時点の状態
+  t x -> -- 入力 (時間遷移)
+  a v e -- Array or UArray
+accumDP f combine initial (l, u) v0s xs =
+  let dp = A.accumArray combine initial (l, u) v0s
+   in L.foldl' transition dp xs
+  where
+    transition dp x =
+      A.accum combine dp $
+        concatMap (filter (A.inRange (A.bounds dp) . fst) . (`f` x)) (A.assocs dp)
+      where
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- A.assocs dp, acc /= initial])
+
+-- 畳み込みDP
+-- 時間的遷移時に、状態空間は前の状態を引き継がず都度リセットされる (accumArray)
+-- ex) accumArrayDP @UArray f max minBound (0, wx) [(0, 0)] wvs
+accumArrayDP ::
+  ( A.IArray a e,
+    Ix v,
+    Eq e,
+    Show e,
+    Show v,
+    Show (a v e),
+    Foldable t
+  ) =>
+  ((v, e) -> x -> [(v, e')]) -> -- 状態遷移関数 f v / x をみて v の次の遷移可能性を返す
+  (e -> e' -> e) -> -- 緩和の二項演算
+  e -> -- 初期値 (0, minBound, maxBound, False など)
+  (v, v) -> -- 状態空間の下界、上界
+  [(v, e')] -> -- 開始時点の状態
+  t x -> -- 入力 (時間遷移)
+  a v e -- Array or UArray
+accumArrayDP f combine initial (l, u) v0s xs =
+  let dp = A.accumArray combine initial (l, u) v0s
+   in L.foldl' transition dp xs
+  where
+    transition dp x =
+      A.accumArray combine initial (l, u) $
+        concatMap (filter (A.inRange (A.bounds dp) . fst) . (`f` x)) (A.assocs dp)
+      where
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- A.assocs dp, acc /= initial])
+
+-- }}}
+
+-- {{{ Debug
 
 #ifndef ATCODER
 dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
@@ -15,90 +175,25 @@ dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
 dbg :: Show a => a -> (); dbg = const ()
 #endif
 
--- {{{ IO
-getInts :: IO [Int]
-getInts = map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
 -- }}}
-
--- {{{ Run Length Encoding
-rle :: (Eq a) => [a] -> [(a, Int)]
-rle = map (\x -> (head x, length x)) . L.group
--- }}}
-
--- | lowerBound lo hi f
---   Find the smallest value x ∈ [lo, hi) such that f x == True.
---   If no such x exists, returns hi.
---   ex) x x o o o
-lowerBound :: (Integral a) => a -> a -> (a -> Bool) -> a
-lowerBound lo hi f = go lo hi
-  where
-    go l r
-      | l >= r    = r
-      | otherwise =
-          let m = (l + r) `div` 2
-          in if f m
-                then go l m       -- shrink right if True
-                else go (m + 1) r -- move right if False
-
-
--- | upperBound lo hi f
---   Find the largest value x ∈ [lo, hi) such that f x == True.
---   If all are False, returns lo - 1.
---   ex) o o o x x
-upperBound :: (Integral a) => a -> a -> (a -> Bool) -> a
-upperBound lo hi f = go lo hi
-  where
-    go l r
-      | l + 1 == r = l
-      | otherwise  =
-          let m = (l + r) `div` 2
-          in if f m
-                then go m r       -- move right while True
-                else go l m       -- shrink right if False
-
-lowerBoundDiff :: (Ord a, Num a, VU.Unbox a) =>
-                    VU.Vector a -> Int -> Int -> Int -> a -> Int
-lowerBoundDiff ws i lo hi c = lowerBound lo hi (\j -> ws VU.! j - ws VU.! i >= c)
-    
 
 main :: IO ()
 main = do
   [n, m, c] <- getInts
-  asList <- getInts
-  -- as: Unboxed に詰めて in-place sort
-  let as0 = VU.fromListN n asList
-      as  = VU.modify VAIT.sort as0
-
-  -- RLE: VU.group → (pos,count) の Unboxed ベクタ化
-  let grps :: V.Vector (VU.Vector Int)
-      grps = V.fromList (VU.group as)
-      k = V.length grps
-      poss = VU.generate k (\i -> VU.head (grps V.! i))
-      cnts = VU.generate k (\i -> VU.length (grps V.! i))
-
-  -- 2周ぶんの累積和（長さ 2k+1）
-  let cnts2 = VU.fromList (VU.toList cnts ++ VU.toList cnts)--VU.concat [cnts, cnts]
-      ws    = VU.scanl' (+) 0 cnts2  -- len = 2k+1
-      hiWs  = VU.length ws - 1       -- = 2k
-
-  -- 各 i について j を二分探索
-  let cs = VU.generate k $ \i ->
-             lowerBoundDiff ws i (i+1) hiWs c
-
-  -- gap の計算（k 要素）
-  let gaps = VU.generate k $ \i ->
-               if i == 0
-                 then poss VU.! 0
-                      + m
-                      - poss VU.! (k-1)
-                 else poss VU.! i
-                      - poss VU.! (i-1)
-
-  -- 合計: Σ_i gap[i] * (ws[j]-ws[i])
-  let total =
-        VU.ifoldl' (\acc i g ->
-          let j  = cs VU.! i
-              xi = ws VU.! j - ws VU.! i
-          in acc + g * xi) 0 gaps
-
-  print total
+  al <- getInts
+  let av = VU.fromList al
+  let xs = VU.modify VAIT.sort av
+  let ys = VU.group xs 
+  let poss = VU.fromList $ L.map VU.head ys
+  let cnts = VU.fromList $ L.map VU.length ys
+  let cnt2s = VU.concat [cnts, cnts]
+  let sv = VU.scanl' (+) 0 cnt2s
+  let posLen = VU.length poss 
+  let hiPoss = 2 * posLen - 1
+  let posIs = VU.fromList [0 .. (posLen - 1)] 
+  let calcPeple i j = sv VU.! (j + 1) - sv VU.! i - cnt2s VU.! i 
+  let ends = VU.map (\i -> firstTrue 0 hiPoss (\j -> calcPeple i j >= c) ) posIs 
+  let gaps = VU.map (\i -> bool (poss VU.! (i + 1) - poss VU.! i) (poss VU.! 0 + m - poss VU.! i) (i == posLen - 1)) posIs
+  let enCnts = VU.zipWith calcPeple posIs ends
+  let ans = VU.sum $ VU.zipWith (*) enCnts gaps
+  print ans
