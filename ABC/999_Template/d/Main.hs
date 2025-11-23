@@ -2,11 +2,14 @@
 
 import           Control.Monad
 import           Control.Monad.ST
+import           Control.Monad.State
 import qualified Data.Array.IArray            (IArray)
 import qualified Data.Array.IArray            as A
 import           Data.Array.Unboxed           (UArray)
 import           Data.Bool
+import qualified Data.ByteString.Builder      as BSB
 import qualified Data.ByteString.Char8        as BS
+import qualified Data.ByteString.Lazy.Char8   as BSL
 import           Data.Char
 import           Data.HashMap.Strict          (HashMap)
 import qualified Data.HashMap.Strict          as HashMap
@@ -19,7 +22,9 @@ import           Data.Set                     (Set)
 import qualified Data.Set                     as Set
 import qualified Data.Vector                  as V
 import qualified Data.Vector.Algorithms.Intro as VAIT
+import qualified Data.Vector.Generic          as VG
 import qualified Data.Vector.Unboxed          as VU
+import           Data.Word
 import           Debug.Trace                  (traceShow)
 
 -- {{{ IO
@@ -35,31 +40,6 @@ getTuple = do
   [a, b] <- getInts
   return (a, b)
 
--- | Generalized Array Reader using a ByteString parser
-getArray :: (A.IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
-getArray reader = do
-  bs <- BS.getLine
-  let parsed = L.unfoldr reader bs
-  let n = length parsed
-  return $ A.listArray (0, n - 1) parsed
-
-getIntArray :: (A.IArray a Int) => IO (a Int Int)
-getIntArray = getArray (BS.readInt . BS.dropWhile isSpace)
-
-getIntegerArray :: (A.IArray a Integer) => IO (a Int Integer)
-getIntegerArray = getArray (BS.readInteger . BS.dropWhile isSpace)
-
--- | Get a 2D integer grid as a UArray
-getIntGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Int)
-getIntGrid b@((s, _), (h, _)) = do
-  xs <- replicateM (h + 1 - s) getInts
-  return (A.listArray b $ concat xs)
-
-getCharGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Char)
-getCharGrid b@((s, _), (h, _)) = do
-  xs <- replicateM (h + 1 - s) BS.getLine
-  return (A.listArray @UArray b $ BS.unpack $ BS.concat xs)
-
 printList :: (Show a) => [a] -> IO ()
 printList = putStrLn . unwords . map show
 
@@ -70,6 +50,56 @@ printYn :: Bool -> IO ()
 printYn = putStrLn . bool "No" "Yes"
 
 -- }}}
+
+-- {{{ IO Array 
+
+getArrLn :: (A.IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
+getArrLn reader = do
+  bs <- BS.getLine
+  let parsed = L.unfoldr reader bs
+  let n = length parsed
+  return $ A.listArray (0, n - 1) parsed
+
+getIntArrLn :: (A.IArray a Int) => IO (a Int Int)
+getIntArrLn = getArrLn (BS.readInt . BS.dropWhile isSpace)
+
+getIntegerArrLn :: (A.IArray a Integer) => IO (a Int Integer)
+getIntegerArrLn = getArrLn (BS.readInteger . BS.dropWhile isSpace)
+
+getIntGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Int)
+getIntGrid b@((s, _), (h, _)) = do
+  xs <- replicateM (h + 1 - s) getInts
+  return (A.listArray b $ concat xs)
+
+getCharGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Char)
+getCharGrid b@((s, _), (h, _)) = do
+  xs <- replicateM (h + 1 - s) BS.getLine
+  return (A.listArray @UArray b $ BS.unpack $ BS.concat xs)
+
+-- | Array要素を改行区切りで出力
+printArrInLines :: (A.IArray a Int, Ix i) => a i Int -> IO ()
+printArrInLines = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty . A.elems
+
+-- | Array要素を空白区切りで出力
+printArrInSpc :: (A.IArray a Int, Ix i) => a i Int -> IO ()
+printArrInSpc = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty . A.elems
+
+-- }}}
+
+--- {{{ IO Vector 
+
+getVecULn :: Int -> IO (VU.Vector Int)
+getVecULn n = do VU.unfoldrN n (BS.readInt . BS.dropWhile (<= ' ')) <$> BS.getLine
+
+-- | Vector要素を改行区切りで出力
+printVecInLines :: VU.Vector Int -> IO ()
+printVecInLines = BSL.putStr . BSB.toLazyByteString . VU.foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty
+
+-- | Vector要素を空白区切りで出力
+printVecInSpc :: VU.Vector Int -> IO ()
+printVecInSpc = BSL.putStr . BSB.toLazyByteString . VU.foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty
+
+--}}}
 
 -- {{{ List
 
