@@ -12,7 +12,7 @@ problem_number=$1
 script_dir=$(dirname "$0")
 
 # テンプレートプロジェクトの相対パス
-template_project_path="$script_dir/../999_Template"
+template_project_path="$script_dir/../../999_Template"
 echo "Template project path: $template_project_path"
 
 # コピー先のパス
