@@ -1,6 +1,8 @@
 {-# LANGUAGE CPP #-}
 
+import           Control.Exception            (assert)
 import           Control.Monad
+import           Control.Monad.Primitive
 import           Control.Monad.ST
 import           Control.Monad.State
 import           Data.Array.IArray
@@ -26,6 +28,7 @@ import qualified Data.Vector                  as V
 import qualified Data.Vector.Algorithms.Intro as VAIT
 import qualified Data.Vector.Generic          as VG
 import qualified Data.Vector.Unboxed          as VU
+import qualified Data.Vector.Unboxed.Mutable  as VUM
 import           Data.Word
 import           Debug.Trace                  (traceShow)
 
@@ -116,17 +119,42 @@ printCharGrid grid = traverse_ putStrLn $ chunksOf w (elems grid)
 
 --- {{{ Grid
 
+-- |
+-- GHC 9.4.5 環境向けに自作した配列要素更新関数。
+-- modifyArray の代わりに使用する。
+modifyArray ::
+  (MArray a e m, Ix i, Monad m) =>
+  -- | 可変配列
+  a i e ->
+  -- | インデックス
+  i ->
+  -- | 値を更新する関数
+  (e -> e) ->
+  -- | 戻り値（副作用）
+  m ()
+modifyArray arr idx updateFn = do
+  -- 1. 現在の要素の値を読み込む (readArray)
+  currentValue <- readArray arr idx
+
+  -- 2. 更新関数を適用して新しい値を計算
+  let newValue = updateFn currentValue
+
+  -- 3. 新しい値を配列に書き込む (writeArray)
+  writeArray arr idx newValue
+
 -- 反時計回り に90度回転
 rotateGrid :: (IArray UArray e) => UArray (Int, Int) e -> UArray (Int, Int) e
 rotateGrid grid =
-  listArray newBnds
+  listArray
+    newBnds
     [ grid ! newIndex i j
-    | i <- [rMin' .. rMax'], j <- [cMin' .. cMax']
+      | i <- [rMin' .. rMax'],
+        j <- [cMin' .. cMax']
     ]
   where
     -- 元の配列の境界
     ((rMin, cMin), (rMax, cMax)) = bounds grid
-    
+
     -- 回転後の新しい配列の境界
     -- (r, c) -> (c, r) になるため、rとcの範囲が入れ替わる
     newBnds@((rMin', cMin'), (rMax', cMax')) = ((cMin, rMin), (cMax, rMax))
@@ -161,12 +189,12 @@ prefixSumGridArray as = runSTUArray $ do
   -- 行方向の累積和 (i=lh..uh+1, j=lw..uw)
   for_ [(i, j) | i <- [lh .. uh + 1], j <- [lw .. uw]] $ \(i, j) -> do
     x <- readArray s (i, j)
-    modifyArray s (i, j + 1) (+ x)
+    Main.modifyArray s (i, j + 1) (+ x)
 
   -- 列方向の累積和 (j=lw..uw+1, i=lh..uh)
   for_ [(i, j) | j <- [lw .. uw + 1], i <- [lh .. uh]] $ \(i, j) -> do
     x <- readArray s (i, j)
-    modifyArray s (i + 1, j) (+ x)
+    Main.modifyArray s (i + 1, j) (+ x)
 
   return s
   where
@@ -319,6 +347,60 @@ shakutori p op invOp identity as = go as as 0 identity
 
 -- }}}
 
+--- {{{ BFS
+
+-- | Breadth First Search
+-- | O(V + E)
+bfs :: (Ix v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
+bfs nextVs initDist b v0s = runSTUArray $ do
+  dist <- newArray b initDist
+  -- Set the initial distances
+  forM_ v0s $ uncurry (writeArray dist)
+  -- Manage the queue as a list
+  let initialQueue = [v0 | (v0, _) <- v0s]
+  aux initialQueue dist
+  return dist
+  where
+    aux [] _ = return () -- Exit if the queue is empty
+    aux (v : queue) dist = do
+      d <- readArray dist v
+      -- Enumerate unvisited vertices
+      us <- filterM (fmap (== initDist) . readArray dist) (nextVs v)
+      -- Set the distances of the unvisited vertices
+      forM_ us $ \u -> do
+        writeArray dist u (d + 1)
+      aux (queue ++ us) dist
+
+-- | O(V + E)
+bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
+bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
+  dist <- newArray b initial
+  queue <- newBufferAsQueue (rangeSize b)
+
+  forM_ v0s $ \(v0, d0) -> do
+    writeArray dist v0 d0
+    pushBackBuf v0 queue
+
+  aux queue dist
+  return dist
+  where
+    aux queue dist = do
+      !entry <- popFrontBuf queue
+
+      case entry of
+        Nothing -> return ()
+        Just v -> do
+          d <- readArray dist v
+          us <- filterM (fmap (== initial) . readArray dist) (nextStates v)
+
+          forM_ us $ \ !u -> do
+            writeArray dist u $! d + 1
+            pushBackBuf u queue
+
+          aux queue dist
+
+-- }}}
+
 --- {{{ DP
 
 -- 畳み込みDP
@@ -405,6 +487,64 @@ sieveUA top = runSTUArray $ do
       forM_ [2 * i * (i + 1), 2 * i * (i + 2) + 1 .. m] $ \j -> do
         writeArray sieve j False
   return sieve
+
+-- }}}
+
+--- {{{ Buffer
+--
+{-- Data.Buffer --}
+
+-- from https://github.com/cojna/iota/blob/master/src/Data/Buffer.hs
+data Buffer s a = Buffer
+  { bufferVars         :: !(VUM.MVector s Int),
+    internalBuffer     :: !(VUM.MVector s a),
+    internalBufferSize :: !Int
+  }
+
+_bufferFrontPos :: Int
+_bufferFrontPos = 0
+
+_bufferBackPos :: Int
+_bufferBackPos = 1
+
+-- type Queue s a = Buffer s a
+newBufferAsQueue :: (VU.Unbox a, PrimMonad m) => Int -> m (Buffer (PrimState m) a)
+newBufferAsQueue n = Buffer <$> VUM.replicate 2 0 <*> VUM.unsafeNew n <*> pure n
+
+-- type Deque s a = Buffer s a
+newBufferAsDeque :: (VU.Unbox a, PrimMonad m) => Int -> m (Buffer (PrimState m) a)
+newBufferAsDeque n =
+  Buffer
+    <$> VUM.replicate 2 n
+    <*> VUM.unsafeNew (2 * n)
+    <*> pure (2 * n)
+
+popFrontBuf :: (VU.Unbox a, PrimMonad m) => Buffer (PrimState m) a -> m (Maybe a)
+popFrontBuf Buffer {bufferVars, internalBuffer} = do
+  f <- VUM.unsafeRead bufferVars _bufferFrontPos
+  b <- VUM.unsafeRead bufferVars _bufferBackPos
+  if f < b
+    then do
+      VUM.unsafeWrite bufferVars _bufferFrontPos (f + 1)
+      pure <$> VUM.unsafeRead internalBuffer f
+    else return Nothing
+{-# INLINE popFrontBuf #-}
+
+pushFrontBuf :: (VU.Unbox a, PrimMonad m) => a -> Buffer (PrimState m) a -> m ()
+pushFrontBuf x Buffer {bufferVars, internalBuffer} = do
+  f <- VUM.unsafeRead bufferVars _bufferFrontPos
+  VUM.unsafeWrite bufferVars _bufferFrontPos (f - 1)
+  assert (f > 0) $ do
+    VUM.unsafeWrite internalBuffer (f - 1) x
+{-# INLINE pushFrontBuf #-}
+
+pushBackBuf :: (VU.Unbox a, PrimMonad m) => a -> Buffer (PrimState m) a -> m ()
+pushBackBuf x Buffer {bufferVars, internalBuffer, internalBufferSize} = do
+  b <- VUM.unsafeRead bufferVars _bufferBackPos
+  VUM.unsafeWrite bufferVars _bufferBackPos (b + 1)
+  assert (b < internalBufferSize) $ do
+    VUM.unsafeWrite internalBuffer b x
+{-# INLINE pushBackBuf #-}
 
 -- }}}
 
