@@ -1,4 +1,5 @@
 -- {{{ Imports and Language Extensions
+{-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE DefaultSignatures #-}
 {-# LANGUAGE FlexibleContexts #-}
@@ -12,11 +13,12 @@
 {-# LANGUAGE TupleSections #-}
 {-# LANGUAGE TypeApplications #-}
 {-# HLINT ignore "Unused LANGUAGE pragma" #-}
-{-# OPTIONS_GHC -Wno-unused-imports -Wno-unused-top-binds -Wno-dodgy-imports -Wno-orphans -Wno-unrecognised-pragmas #-}
+{-# OPTIONS_GHC -Wno-unused-imports -Wno-unused-top-binds -Wno-dodgy-imports -Wno-orphans -Wno-unrecognised-pragmas -Wno-x-partial #-}
 
 import Control.Applicative
 import Control.Exception
 import Control.Monad
+import Control.Monad.Extra hiding (loop)
 import Control.Monad.Primitive (PrimMonad, PrimState)
 import Control.Monad.ST
 import Control.Monad.State
@@ -44,11 +46,12 @@ import Data.IORef
 import Data.IntMap.Strict qualified as IM
 import Data.IntPSQ qualified as IntPSQ
 import Data.IntSet qualified as IS
-import Data.List
+import Data.List hiding ((!?))
 import Data.List.Extra hiding ((!?))
 import Data.Map.Strict qualified as Map
 import Data.Maybe
-import Data.Ord hiding (clamp)
+import Data.Ord
+import Data.Ratio
 import Data.STRef
 import Data.Sequence (Seq (Empty, (:<|), (:|>)), (<|), (|>))
 import Data.Sequence qualified as Seq
@@ -68,14 +71,37 @@ import GHC.IO (unsafePerformIO)
 import System.Environment (lookupEnv)
 import System.Exit (exitSuccess)
 import System.IO (hFlush, stdout)
+import System.Random (newStdGen, randoms)
 
 -- }}}
 
 main :: IO ()
 main = do
   n <- getInt
-  let !_ = dbg n
-  putStrLn "Hello, World!"
+  blocks <- replicateM n $ do
+    [u, d, l, r] <- getInts
+    let u0 = u - 1
+        d0 = d
+        l0 = l - 1
+        r0 = r
+    return (u0, d0, l0, r0)
+
+  let (h, w) = (2000, 2000)
+
+      xs = [[((u, l), 1), ((d, r), 1), ((u, r), -1), ((d, l), -1)] | (u, d, l, r) <- blocks]
+      grid = accumArray @UArray (+) 0 ((0, 0), (h, w)) (concat xs)
+      s = fromArrayCS grid
+
+  let ones = array @UArray ((0, 0), (h - 1, w - 1)) [(v, if s ! (v + 1) == 1 then 1 else 0) | v <- range ((0, 0), (h - 1, w - 1))]
+      acc = countBy (> 0) (elems s)
+      onesCS = fromArrayCS ones
+      base = h * w - acc
+
+  for_ blocks $ \(u, d, l, r) -> do
+    let ans = base + rectRangeSum onesCS (u, l) (d, r)
+    print ans
+
+-- return (onesFrozen, covered)
 
 -- {{{ My Prelude
 
@@ -120,6 +146,10 @@ instance Num IntMod where
   abs = undefined
   signum = undefined
 
+instance Fractional IntMod where
+  fromRational r = fromInteger (numerator r) / fromInteger (denominator r)
+  IntMod x / IntMod y = IntMod (x * invMod y)
+
 toIntMod :: Int -> IntMod
 toIntMod a = IntMod (a `mod` modulus)
 
@@ -140,7 +170,7 @@ invMod a = case exEuclid a modulus of
 
 -- 逆元 IntMod / IntMod に掛けるだけで OK
 invIntMod :: IntMod -> IntMod
-invIntMod (IntMod a) = IntMod (invMod a)
+invIntMod = recip
 
 -- 計算量は r のサイズにしか依存してない. n が 10^9 とか大きくても計算できる
 ncrMod :: Int -> Int -> IntMod
@@ -264,17 +294,17 @@ getIntGrid b@((s, _), (h, _)) = do
   xs <- replicateM (h + 1 - s) getInts
   return (listArray @UArray b $ concat xs)
 
-printCharGrid :: (IArray a Char, Ix v) => a (v, Int) Char -> IO ()
-printCharGrid grid = traverse_ putStrLn $ chunksOf w (elems grid)
+printGrid :: (Applicative f, IArray a i, Ix v) => ([i] -> f b) -> a (v, Int) i -> f ()
+printGrid f grid = traverse_ f $ chunksOf w (elems grid)
   where
     ((_, w1), (_, w2)) = bounds grid
     w = w2 + 1 - w1
 
+printCharGrid :: (IArray a Char, Ix v) => a (v, Int) Char -> IO ()
+printCharGrid = printGrid putStrLn
+
 printIntGrid :: (Show e, IArray a e, Ix v) => a (v, Int) e -> IO ()
-printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (elems grid)
-  where
-    ((_, w1), (_, w2)) = bounds grid
-    w = w2 + 1 - w1
+printIntGrid = printGrid printList
 
 {-- auto --}
 -- via https://github.com/toyboot4e/toy-lib/blob/main/src/ToyLib/IO.hs
@@ -398,6 +428,17 @@ auto = convertBS <$> BS.getLine
 
 {-- Control --}
 
+-- | 状態 x に対し再帰的に f を適用するが Nothing を返すと再帰が停まり停止時点の状態 x' を返す
+untilMaybe :: (a -> Maybe a) -> a -> a
+untilMaybe f x = maybe x (untilMaybe f) (f x)
+
+-- | iterate の再帰停止条件を Nothing で返すことで表現したもの
+iterateMaybe :: (a -> Maybe a) -> a -> [a]
+iterateMaybe f x =
+  x : case f x of
+    Nothing -> []
+    Just x' -> iterateMaybe f x'
+
 foldFor' :: (Foldable t) => b -> t a -> (b -> a -> b) -> b
 foldFor' initial xs f = foldl' f initial xs
 
@@ -413,13 +454,21 @@ mapFor xs f = map f xs
 mapAccumLFor :: (Traversable t) => a -> t b -> (a -> b -> (a, c)) -> (a, t c)
 mapAccumLFor initial xs f = mapAccumL f initial xs
 
+mapAccumMFor :: (Monad m, Traversable t) => s -> t a -> (s -> a -> m (s, b)) -> m (s, t b)
+mapAccumMFor initial xs f = mapAccumM f initial xs
+
 times :: Int -> (a -> a) -> a -> a
 times n f s0 = snd $ until ((== n) . fst) (bimap succ f) (0 :: Int, s0)
 
-{-- Ord --}
+scanM :: (Monad m) => (a -> b -> m a) -> a -> [b] -> m [a]
+scanM _ acc [] = return [acc]
+scanM f acc (x : xs) = do
+  next <- f acc x
+  rest <- scanM f next xs
+  return (acc : rest)
 
-clamp :: (Ord a) => (a, a) -> a -> a
-clamp (low, high) a = min high (max a low)
+scanForM :: (Monad m) => a -> [b] -> (a -> b -> m a) -> m [a]
+scanForM initial xs m = scanM m initial xs
 
 {-- List --}
 
@@ -464,13 +513,13 @@ deleteAt i xs = do
   let (pre, post) = splitAt i xs
   pre ++ tail post
 
-minimumWithDefault :: (Foldable t, Ord p) => p -> t p -> p
-minimumWithDefault def xs
+minimumDef :: (Foldable t, Ord p) => p -> t p -> p
+minimumDef def xs
   | null xs = def
   | otherwise = minimum xs
 
-maximumWithDefault :: (Foldable t, Ord p) => p -> t p -> p
-maximumWithDefault def xs
+maximumDef :: (Foldable t, Ord p) => p -> t p -> p
+maximumDef def xs
   | null xs = def
   | otherwise = maximum xs
 
@@ -488,10 +537,10 @@ groupByAdjacent p = foldr f []
 
 -- リストを指定した n 個の、最低1つは要素が入っているグループに分割
 -- >>> groupsN 2 [1 .. 3]
--- [[fromList [1,2],fromList [3]],[fromList [1,3],fromList [2]],[fromList [1],fromList [2,3]]]
-groupsN :: Int -> [IS.Key] -> [[IS.IntSet]]
+-- [[[2,1],[3]],[[3,1],[2]],[[1],[3,2]]]
+groupsN :: Int -> [Int] -> [[[Int]]]
 groupsN n = do
-  let g = listArray @Array (1, n) $ replicate n IS.empty
+  let g = listArray @Array (1, n) $ replicate n []
   dfs_ (g, 1)
   where
     dfs_ (g, k) []
@@ -500,10 +549,41 @@ groupsN n = do
     dfs_ (g, k) (x : xs) = do
       i <- [1 .. min k n]
 
-      let g' = accum (flip IS.insert) g [(i, x)]
-          k' = if k == i then k + 1 else k
+      let g' = accum (flip (:)) g [(i, x)]
 
-      dfs_ (g', k') xs
+      if k == i
+        then dfs_ (g', k + 1) xs
+        else dfs_ (g', k) xs
+
+-- グループを BitSet で返却する
+-- >>> groupsNBS 2 [1 .. 3]
+-- [[fromList [1,2],fromList [3]],[fromList [1,3],fromList [2]],[fromList [1],fromList [2,3]]]
+groupsNBS :: Int -> [Int] -> [[BitSet]]
+groupsNBS n = do
+  let g = listArray @Array (1, n) $ replicate n emptyBS
+  dfs_ (g, 1)
+  where
+    dfs_ (g, k) []
+      | n < k = [elems g]
+      | otherwise = []
+    dfs_ (g, k) (x : xs) = do
+      i <- [1 .. min k n]
+
+      let g' = accum (flip insertBS) g [(i, x)]
+
+      if k == i
+        then dfs_ (g', k + 1) xs
+        else dfs_ (g', k) xs
+
+-- n 個を指定せず全グループ分けパターンを列挙
+-- >>> groupPartitions [1, 2, 3]
+-- [[[1],[2],[3]],[[1,2],[3]],[[2],[1,3]],[[1],[2,3]],[[1,2,3]]]
+groupPartitions :: [a] -> [[[a]]]
+groupPartitions [] = [[]]
+groupPartitions (x : xs) =
+  concatMap f (groupPartitions xs)
+  where
+    f ps = ([x] : ps) : [let (front, g : back) = splitAt i ps in front ++ ((x : g) : back) | i <- [0 .. length ps - 1]]
 
 -- 和 x を n 個の数で構成するパターンを全列挙する
 -- "_____" を ["__", "_", "__"] の 3つに分割するなどに使える
@@ -528,7 +608,8 @@ allPartitions as = do
         where
           f (i, acc) j =
             let k = j - i
-             in ((j, drop k acc), take k acc)
+                (pre, post) = splitAt k acc
+             in ((j, post), pre)
 
   [grouped ++ [remain]]
 
@@ -609,11 +690,28 @@ sortBy' f xs = VU.toList $ VU.modify (VAI.sortBy f) (VU.fromList xs)
 
 sortOn' :: (VUM.Unbox a2, VUM.Unbox a1, Ord a2) => (a1 -> a2) -> [a1] -> [a1]
 sortOn' f xs =
-  VU.toList
-    $ VU.map snd
-    $ VU.modify (VAI.sortBy (comparing fst))
-    $ VU.map (\x -> let y = f x in y `seq` (y, x))
-    $ VU.fromList xs
+  VU.toList $
+    VU.map snd $
+      VU.modify (VAI.sortBy (comparing fst)) $
+        VU.map (\x -> let y = f x in y `seq` (y, x)) $
+          VU.fromList xs
+
+nubOrd' :: (VUM.Unbox a, Ord a) => [a] -> [a]
+nubOrd' = VU.toList . VU.uniq . VU.modify (VAI.sortBy compare) . VU.fromList
+
+-- 二つのリストが編集距離で1までしか違わないかどうか (同じ、置換、削除、挿入)
+offByOne :: (Eq a) => [a] -> [a] -> Bool
+offByOne s t
+  | s == t = True
+  | n == m && (countBy (== False) (zipWith (==) s t) == 1) = True
+  | m - n == 1 && i + j >= n = True
+  | n - m == 1 && i + j >= m = True
+  | otherwise = False
+  where
+    n = length s
+    m = length t
+    i = length $ takeWhile (== True) $ zipWith (==) s t
+    j = length $ takeWhile (== True) $ zipWith (==) (reverse s) (reverse t)
 
 {-- Tuple --}
 
@@ -625,6 +723,15 @@ instance (Num a) => Num (a, a) where
   abs (x1, x2) = (abs x1, abs x2)
   signum (x1, x2) = (signum x1, signum x2)
   fromInteger n = (fromInteger n, fromInteger n)
+
+instance (Num a) => Num (a, a, a) where
+  (x1, x2, x3) + (y1, y2, y3) = (x1 + y1, x2 + y2, x3 + y3)
+  (x1, x2, x3) - (y1, y2, y3) = (x1 - y1, x2 - y2, x3 - y3)
+  (x1, x2, x3) * (y1, y2, y3) = (x1 * y1, x2 * y2, x3 * y3)
+  negate (x1, x2, x3) = (negate x1, negate x2, negate x3)
+  abs (x1, x2, x3) = (abs x1, abs x2, abs x3)
+  signum (x1, x2, x3) = (signum x1, signum x2, signum x3)
+  fromInteger n = (fromInteger n, fromInteger n, fromInteger n)
 
 filterOnFst :: (a -> Bool) -> [(a, b)] -> [(a, b)]
 filterOnFst f = filter (f . fst)
@@ -668,6 +775,10 @@ accumHashMap combine def = foldl' f HM.empty
 stringToInt :: String -> Int
 stringToInt = fromDigits 10 . map digitToInt
 {-# INLINE stringToInt #-}
+
+stoi :: String -> Int
+stoi = stringToInt
+{-# INLINE stoi #-}
 
 -- | 部分文字列検索 / str の中から s にマッチする位置を探しリストで全て返す
 -- >>> findString "hello" "hello, hello, world, hello"
@@ -715,6 +826,12 @@ pad0 :: Int -> Int -> String
 pad0 n x = replicate (n - length x') '0' ++ x'
   where
     x' = show x
+
+-- xs に含まれる任意の二要素の距離の合計 ··· ΣΣ|Ai - Aj|
+sumOfDifference :: [Int] -> Int
+sumOfDifference xs =
+  let n = length xs
+   in sum [a * (n - i - 1) + (-a * i) | (i, a) <- indexed 0 (sortOn' Down xs)]
 
 {-- Run Length --}
 
@@ -796,25 +913,41 @@ powMod x n m
   where
     t = powMod x (n `div` 2) m
 
--- >>> average 4 [3, 4, 7, 7]
+-- >>> average [3, 4, 7, 7]
 -- (5,6)
-average :: (Integral a, Foldable t) => a -> t a -> (a, a)
-average n as = do
-  let (p, q) = sum as `divMod` n
-  (p, if q == 0 then p else p + 1)
+average :: (Foldable t) => t Int -> (Int, Int)
+average as =
+  let n = length as
+      (p, q) = sum as `divMod` n
+   in (p, if q == 0 then p else p + 1)
 
+-- 中央値の要素を返す (偶数個でも統計的な中央値を返すわけではない)
 -- >>> median [1, 3, 3, 4]
 -- 3
-median :: (Integral a) => [a] -> a
-median xs
-  | even n = (xs' !! (n `div` 2 - 1) + xs' !! (n `div` 2)) `div` 2
-  | otherwise = xs' !! (n `div` 2)
+median :: (Ord a) => [a] -> a
+median xs = xs' !! (n `div` 2)
   where
     n = length xs
     xs' = sort xs
 
+-- >>> median' [1, 3, 3, 4]
+-- 3
+median' :: (VUM.Unbox a, Ord a) => [a] -> a
+median' xs = xs' !! (n `div` 2)
+  where
+    n = length xs
+    xs' = sort' xs
+
+-- 統計的な中央値を返す (偶数のときは平均をとる)
+medianAvg :: (Integral a) => Int -> [a] -> a
+medianAvg n xs
+  | even n = (xs' !! (n `div` 2 - 1) + xs' !! (n `div` 2)) `div` 2
+  | otherwise = xs' !! (n `div` 2)
+  where
+    xs' = sort xs
+
 divisors :: Int -> [Int]
-divisors n = sort . concat . mapMaybe f $ takeWhile (\a -> a * a <= n) [1 ..]
+divisors n = sort' . concat . mapMaybe f $ takeWhile (\a -> a * a <= n) [1 ..]
   where
     f a = do
       let (b, q) = n `divMod` a
@@ -896,6 +1029,22 @@ rotateCCWVec (x, y) alpha = (r * cos (theta + alpha), r * sin (theta + alpha))
     theta = atan2 y x
     r = sqrt $ x ^ (2 :: Int) + y ^ (2 :: Int)
 
+-- 並行根
+isqrt :: (Integral a) => a -> a
+isqrt n
+  | n < 0 = error "isqrt: negative input"
+  | n < 2 = n
+  | otherwise = go (n `div` 2)
+  where
+    go x =
+      let x' = (x + n `div` x) `div` 2
+       in if x' >= x then x else go x'
+
+-- 立方根
+-- 3乗してる都合上 n が大きいとオーバーフローする / Integer を使う方が無難
+isqrt3 :: (Integral p) => p -> p
+isqrt3 n = let (_, ok) = bisect (0, n + 1) (\x -> x * x * x > n) in ok
+
 {-- digits --}
 
 toBinary :: Int -> [Bool]
@@ -917,6 +1066,18 @@ toDigits n a = reverse $ unfoldr f a
 
 fromDigits :: (Foldable t, Num a) => a -> t a -> a
 fromDigits n = foldl' (\acc b -> acc * n + b) 0
+
+-- sum [ n `div` i | i <- [1 .. n] ]
+floorSum :: (Integral p) => p -> p
+floorSum n = loop 1 0
+  where
+    loop i !acc
+      | i > n = acc
+      | otherwise =
+          let q = n `div` i
+              j = n `div` q
+              cnt = j + 1 - i
+           in loop (j + 1) (acc + q * cnt)
 
 {-- Data.Buffer --}
 
@@ -1003,6 +1164,12 @@ imGraph = accumIntMap (flip (:)) []
 
 imGraph2 :: (Foldable t) => t (IS.Key, IS.Key) -> IM.IntMap [IS.Key]
 imGraph2 uvs = accumIntMap (flip (:)) [] $ concatMap (\uv -> [uv, swap uv]) uvs
+
+hmGraph :: (Foldable t, Hashable.Hashable v) => t (v, v) -> HM.HashMap v [v]
+hmGraph = accumHashMap (flip (:)) []
+
+hmGraph2 :: (Foldable t, Hashable.Hashable v) => t (v, v) -> HM.HashMap v [v]
+hmGraph2 uvs = accumHashMap (flip (:)) [] $ concatMap (\uv -> [uv, swap uv]) uvs
 
 {-- グラフ探索 --}
 
@@ -1099,6 +1266,7 @@ components nextStates b vs = do
           let (path, visited') = dfs nextStates b ([], visited) v
           (path : cs, visited')
 
+-- obsolete
 bfs :: (Ix v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
 bfs nextStates initial b v0s = runSTUArray $ do
   dist <- newArray b initial
@@ -1112,57 +1280,89 @@ bfs nextStates initial b v0s = runSTUArray $ do
     aux Empty _ = return ()
     aux (v :<| queue) dist = do
       d <- readArray dist v
-      us <- filterM (fmap (== initial) . readArray dist) (nextStates v)
 
-      queue' <- foldForM queue us $ \q u -> do
-        writeArray dist u (d + 1)
-        return $ q |> u
+      queue' <- foldForM queue (nextStates v) $ \ !q u -> do
+        du <- readArray dist u
+
+        if du == initial
+          then do
+            writeArray dist u (d + 1)
+            return $ q |> u
+          else do
+            return q
+
+      aux queue' dist
+
+-- より抽象度の高い BFS (試験運用中)
+bfs' ::
+  (Ix v, Show v, Num e, Ord e, Show e) =>
+  (v -> [(v, e)]) ->
+  (e -> e -> e) ->
+  e ->
+  (v, v) ->
+  [(v, e)] ->
+  Array v e
+bfs' nextStates combine initial b v0s = runSTArray $ do
+  dist <- newArray b initial
+
+  for_ v0s $ \(v0, d0) -> do
+    writeArray dist v0 d0
+
+  aux (Seq.fromList [v0 | (v0, _) <- v0s]) dist
+  return dist
+  where
+    aux Empty _ = return ()
+    aux (v :<| queue) dist = do
+      acc <- readArray dist v
+
+      queue' <- foldForM queue (nextStates v) $ \ !q (u, w) -> do
+        du <- readArray dist u
+
+        if du == initial
+          then do
+            writeArray dist u $! acc `combine` w
+            return $ q |> u
+          else do
+            return q
 
       aux queue' dist
 
 -- キューの実装に Data.Buffer を利用
-bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
-bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
+bfsWithBuffer ::
+  (Ix v, VU.Unbox v, Show v, Num e, Ord e, Show e) =>
+  (v -> [(v, e)]) ->
+  (e -> e -> e) ->
+  e ->
+  (v, v) ->
+  [(v, e)] ->
+  Array v e
+bfsWithBuffer nextStates combine initial b v0s = runSTArray $ do
   dist <- newArray b initial
+
+  -- 頂点数ぶんだけあれば十分（各頂点 1 回しかキューに入れない）
   queue <- newBufferAsQueue (rangeSize b)
 
   for_ v0s $ \(v0, d0) -> do
     writeArray dist v0 d0
     pushBackBuf v0 queue
 
-  aux queue dist
-  return dist
-  where
-    aux queue dist = do
-      !entry <- popFrontBuf queue
+  fix $ \ !loop -> do
+    entry <- popFrontBuf queue
 
-      case entry of
-        Nothing -> return ()
-        Just v -> do
-          d <- readArray dist v
-          us <- filterM (fmap (== initial) . readArray dist) (nextStates v)
+    case entry of
+      Nothing -> return ()
+      Just v -> do
+        acc <- readArray dist v
 
-          for_ us $ \ !u -> do
-            writeArray dist u $! d + 1
+        for_ (nextStates v) $ \(u, w) -> do
+          du <- readArray dist u
+
+          when (du == initial) $ do
+            writeArray dist u $! acc `combine` w
             pushBackBuf u queue
+        loop
 
-          aux queue dist
-
--- Hashable なら何でも頂点にできる BFS
-bfsWithHashMap :: (Hashable.Hashable v, Num d) => (v -> [v]) -> [(v, d)] -> HM.HashMap v d
-bfsWithHashMap nextStates v0s = do
-  let dist = HM.fromList v0s
-  aux (Seq.fromList [v0 | (v0, _) <- v0s]) dist
-  where
-    aux Empty dist = dist
-    aux (v :<| queue) dist = do
-      let d = dist HM.! v
-          us = [u | u <- nextStates v, not (HM.member u dist)]
-
-      let (queue', dist') = foldFor' (queue, dist) us $ \(q, dst) u -> do
-            (q |> u, HM.insert u (d + 1) dst)
-
-      aux queue' dist'
+  return dist
 
 bfs2 ::
   forall a v.
@@ -1190,14 +1390,35 @@ bfs2 nextStates initial root_ b v0s = runST $ do
     aux Empty _ = return ()
     aux (v :<| queue) (dist, parent) = do
       d <- readArray dist v
-      us <- filterM (fmap (== initial) . readArray dist) (nextStates v)
 
-      queue' <- foldForM queue us $ \q u -> do
-        writeArray dist u (d + 1)
-        writeArray parent u v
-        return $ q |> u
+      queue' <- foldForM queue (nextStates v) $ \q u -> do
+        du <- readArray dist u
+
+        if du == initial
+          then do
+            writeArray dist u (d + 1)
+            writeArray parent u v
+            return $ q |> u
+          else
+            return q
 
       aux queue' (dist, parent)
+
+-- Hashable なら何でも頂点にできる BFS
+-- Hashable なら何でも頂点にできる BFS
+bfsWithHashMap :: (Hashable.Hashable v, Num d) => (v -> [v]) -> [(v, d)] -> HM.HashMap v d
+bfsWithHashMap nextStates v0s = do
+  let dist = HM.fromList v0s
+  aux (Seq.fromList [v0 | (v0, _) <- v0s]) dist
+  where
+    aux Empty dist = dist
+    aux (v :<| queue) dist = do
+      let (queue', dist') = foldFor' (queue, dist) (nextStates v) $ \(q, dst) u -> do
+            if not (HM.member u dst)
+              then (q |> u, HM.insert u (dist HM.! v + 1) dst)
+              else (q, dst)
+
+      aux queue' dist'
 
 data OptimizationDijkstra = Minimize | Maximize deriving (Show, Eq)
 
@@ -1220,7 +1441,7 @@ dijkstra nextStates reflect opt def b_ edgeSize v0s = runSTArray $ do
   heap <- newSTBH (2 * max (rangeSize b_) edgeSize) :: ST s (BinaryHeap (STArray s) (p, v) (STRef s))
 
   for_ v0s $ \(v0, d0) -> do
-    writeArray dist v0 $! d0
+    modifyArray dist v0 (`combineF` d0)
     insertBH heap (adj d0, v0)
 
   aux dist heap >> return dist
@@ -1234,6 +1455,11 @@ dijkstra nextStates reflect opt def b_ edgeSize v0s = runSTArray $ do
       Minimize -> (<)
       Maximize -> (>)
     {-# INLINE cmp #-}
+
+    combineF = case opt of
+      Minimize -> min
+      Maximize -> max
+    {-# INLINE combineF #-}
 
     aux dist heap = do
       entry <- popBH heap
@@ -1372,12 +1598,8 @@ _downheap BinaryHeap {..} k = do
 
 {-- IArray --}
 
-genArray :: (IArray a e, Ix i) => (i, i) -> (i -> e) -> a i e
-genArray (l, u) f = listArray (l, u) $ map f $ range (l, u)
-{-# INLINE genArray #-}
-
-swapIArray :: (IArray a e, Ix i) => a i e -> i -> i -> a i e
-swapIArray as i j = as // [(i, as ! j), (j, as ! i)]
+swapIArray :: (IArray a e, Ix i) => i -> i -> a i e -> a i e
+swapIArray i j as = as // [(i, as ! j), (j, as ! i)]
 {-# INLINE swapIArray #-}
 
 -- 右上隅を基点としたグリッドの回転 (グリッドは正方形を前提とする)
@@ -1389,19 +1611,8 @@ rotateRightArray grid = ixmap (bounds grid) (\(i, j) -> (u + l - j, i)) grid
 toBucket :: (Ix i) => (i, i) -> [i] -> UArray i Int
 toBucket b xs = accumArray @UArray (+) (0 :: Int) b $ map (,1) xs
 
-isSubArrayOf :: (Ix i, IArray a1 a, IArray a2 a, Eq a) => a1 i a -> a2 i a -> Bool
-isSubArrayOf = isSubArrayOfBy (==)
-
 isSubArrayOfBy :: (Ix i, IArray a1 t1, IArray a2 t2) => (t1 -> t2 -> Bool) -> a1 i t1 -> a2 i t2 -> Bool
 isSubArrayOfBy predicate a b = and [predicate e (b ! i) | (i, e) <- assocs a]
-
-(!?) :: (IArray a e, Ix i) => a i e -> i -> Maybe e
-(!?) arr i =
-  let b = bounds arr
-   in if inRange b i
-        then Just (arr ! i)
-        else Nothing
-{-# INLINE (!?) #-}
 
 findArrayIndex :: (IArray a e, Ix i) => (e -> Bool) -> a i e -> Maybe i
 findArrayIndex f as = fst <$> findOnSnd f (assocs as)
@@ -1417,12 +1628,6 @@ countArrayBy predicate as = sum [1 :: Int | (_, e) <- assocs as, predicate e]
 
 {-- MArray --}
 
-modifyArray :: (MArray a e m, Ix i) => a i e -> i -> (e -> e) -> m ()
-modifyArray ary ix f = do
-  v <- readArray ary ix
-  writeArray ary ix $! f v
-{-# INLINE modifyArray #-}
-
 swapArray :: (MArray a e m, Ix i) => a i e -> i -> i -> m ()
 swapArray as i j = do
   a <- readArray as i
@@ -1436,6 +1641,13 @@ updateArray f arr ix x = do
   v <- readArray arr ix
   writeArray arr ix $! f v x
 {-# INLINE updateArray #-}
+
+safeReadArray :: (MArray a e m, Ix i) => a i e -> i -> m (Maybe e)
+safeReadArray arr i = do
+  b <- getBounds arr
+  if inRange b i
+    then Just <$> readArray arr i
+    else return Nothing
 
 {-- bisect --}
 
@@ -1528,6 +1740,9 @@ boundLE x xs = do
       (!ng, _) = bisect (pred lb, succ ub) (\i -> xs ! i > x)
   ng
 
+countInRange :: (IArray a e, Ix i, Integral i, Ord e) => (e, e) -> a i e -> i
+countInRange (l, r) as = boundLE r as - boundLT l as
+
 {-- DP --}
 
 -- 畳み込みDP
@@ -1549,15 +1764,15 @@ accumDP ::
   [(v, e')] -> -- 開始時点の状態
   t x -> -- 入力 (時間遷移)
   a v e -- Array or UArray
-accumDP f op initial (l, u) v0s xs = do
-  let dp = accumArray op initial (l, u) v0s
-  foldl' transition dp xs
+accumDP f combine initial (l, u) v0s xs =
+  let dp = accumArray combine initial (l, u) v0s
+   in foldl' transition dp xs
   where
     transition dp x =
-      accum op dp
-        $ concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
+      accum combine dp $
+        concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
       where
-        !_ = dbg ("dp", filter ((/= initial) . snd) $ assocs dp)
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- assocs dp, acc /= initial])
 
 -- 畳み込みDP
 -- 時間的遷移時に、状態空間は前の状態を引き継がず都度リセットされる (accumArray)
@@ -1578,15 +1793,15 @@ accumArrayDP ::
   [(v, e')] -> -- 開始時点の状態
   t x -> -- 入力 (時間遷移)
   a v e -- Array or UArray
-accumArrayDP f op initial (l, u) v0s xs = do
-  let dp = accumArray op initial (l, u) v0s
-  foldl' transition dp xs
+accumArrayDP f combine initial (l, u) v0s xs =
+  let dp = accumArray combine initial (l, u) v0s
+   in foldl' transition dp xs
   where
     transition dp x =
-      accumArray op initial (l, u)
-        $ concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
+      accumArray combine initial (l, u) $
+        concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
       where
-        !_ = dbg ("dp", filter ((/= initial) . snd) $ assocs dp)
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- assocs dp, acc /= initial])
 
 -- 前方への単純な配るDP
 -- 引数の最後は　DP の探索範囲。N - 1 で止めたいときなどもあるのに対応
@@ -1615,25 +1830,55 @@ linearDP f op initial b v0s vs = runST $ do
 
   freeze dp
 
+-- STUArray ベースの linearDP
+-- 値は Int に限定 (Unbox な値に拡げたいがうまくいってない)
+linearDP' ::
+  (Ix i, Foldable t) =>
+  (i -> Int -> t (i, Int)) ->
+  (Int -> Int -> Int) ->
+  Int ->
+  (i, i) ->
+  t (i, Int) ->
+  t i ->
+  UArray i Int
+linearDP' f op initial b v0s vs = runSTUArray $ do
+  dp <- newArray b initial
+
+  for_ v0s $ \(v, x) -> do
+    writeArray dp v $! x
+
+  for_ vs $ \v -> do
+    x <- readArray dp v
+    for_ (f v x) $ \(u, x') -> do
+      when (inRange b u) $ do
+        modifyArray dp u (`op` x')
+
+  return dp
+
 {-- しゃくとり法 --}
 
+-- ex) shakutori @UArray continue op invOp 0 s
 shakutori ::
-  (Ord i, Enum i) =>
-  (i, i) -> -- 全区間の始端終端
-  (i -> e) -> -- getValue ... 区間位置から値を取得する関数
+  forall a e acc.
+  (IArray a e) =>
+  (acc -> e -> Bool) -> -- (acc -> e -> Bool) -> -- 区間を維持できる条件
   (acc -> e -> acc) -> -- アキュムレータと R 位置の値の二項演算 (R が右に1つ進むときの演算)
   (acc -> e -> acc) -> -- アキュムレータと L 位置の値の逆演算 (L が右に1つ進むときの演算)
   acc -> -- 単位元 (L == R になってアキュムレータがこの値にリセットされる)
-  (acc -> e -> Bool) -> -- 区間を維持できる条件
-  [((i, i), acc)] -- 条件を満たす (L, R) 区間 + アキュムレータのリスト
-shakutori (start, end) getValue op invOp identity continue = aux (start, start) identity
+  [e] -> -- 対象の系列
+  [((Int, Int), acc)] -- [((i, i), acc)] -- 条件を満たす (L, R) 区間 + アキュムレータのリスト
+shakutori continue op invOp identity xs = loop (1, 1) identity
   where
-    aux (l, r) acc
-      | r > end = []
-      | l > end = []
-      | continue acc (getValue r) = let acc' = op acc (getValue r) in ((l, r), acc') : aux (l, succ r) acc'
-      | l == r = aux (succ l, succ r) identity
-      | otherwise = aux (succ l, r) (invOp acc (getValue l))
+    n = length xs
+    xa = listArray (1, n) xs :: a Int e
+    getValue i = xa ! i
+
+    loop (l, r) acc
+      | r > n = []
+      | l > n = []
+      | continue acc (getValue r) = let acc' = op acc (getValue r) in ((l, r), acc') : loop (l, succ r) acc'
+      | l == r = loop (succ l, succ r) identity
+      | otherwise = loop (succ l, r) (invOp acc (xa ! l))
 
 {-- IO UnionFind --}
 
@@ -1740,6 +1985,52 @@ getEdgeSizesUF UnionFind {edgesUF} = freeze edgesUF
 getNumComponentsUF :: (MArray a v IO, Ix v) => UnionFind a v -> IO Int
 getNumComponentsUF UnionFind {numComponentsUF} = readIORef numComponentsUF
 
+{-- Set --}
+
+-- | 2集合の対称差 (symmetric difference)
+-- 2つを同じにするためには挿入 / 削除操作を何回行う必要があるか
+symDiff :: (Ord a) => Set.Set a -> Set.Set a -> Set.Set a
+symDiff s t = (s `Set.difference` t) `Set.union` (t `Set.difference` s)
+
+deleteViewSet :: (Ord p) => (p -> Set.Set p -> Maybe p) -> p -> Set.Set p -> ([p], Set.Set p)
+deleteViewSet f x s0 = loop s0 []
+  where
+    loop s acc = case f x s of
+      Just v ->
+        let s' = Set.delete v s
+         in loop s' (v : acc)
+      Nothing -> (acc, s)
+
+deleteGEViewSet, deleteGTViewSet, deleteLEViewSet, deleteLTViewSet :: (Ord p) => p -> Set.Set p -> ([p], Set.Set p)
+deleteGEViewSet = deleteViewSet Set.lookupGE
+deleteGTViewSet = deleteViewSet Set.lookupGT
+deleteLEViewSet = deleteViewSet Set.lookupLE
+deleteLTViewSet = deleteViewSet Set.lookupLT
+
+{-- IntSet --}
+
+deleteInRangeViewIS :: (IS.Key, IS.Key) -> IS.IntSet -> ([IS.Key], IS.IntSet)
+deleteInRangeViewIS (l, r) = loop []
+  where
+    loop acc s = case IS.lookupGE l s of
+      Just v | inRange (l, r) v -> loop (v : acc) (IS.delete v s)
+      _ -> (acc, s)
+
+deleteViewIS :: (Int -> IS.IntSet -> Maybe IS.Key) -> Int -> IS.IntSet -> ([IS.Key], IS.IntSet)
+deleteViewIS f x s0 = loop s0 []
+  where
+    loop s acc = case f x s of
+      Just v ->
+        let s' = IS.delete v s
+         in loop s' (v : acc)
+      Nothing -> (acc, s)
+
+deleteGEViewIS, deleteGTViewIS, deleteLEViewIS, deleteLTViewIS :: Int -> IS.IntSet -> ([IS.Key], IS.IntSet)
+deleteGEViewIS = deleteViewIS IS.lookupGE
+deleteGTViewIS = deleteViewIS IS.lookupGT
+deleteLEViewIS = deleteViewIS IS.lookupLE
+deleteLTViewIS = deleteViewIS IS.lookupLT
+
 {-- IntMultiSet --}
 
 data IntMultiSet = IntMultiSet
@@ -1804,6 +2095,10 @@ deleteNMS n x s@(IntMultiSet size dSize m)
             then IntMultiSet (size - n) dSize m'
             else IntMultiSet (size - remain) (dSize - 1) m'
   | otherwise = s
+
+-- x を全部消す
+deleteAllMS :: Int -> IntMultiSet -> IntMultiSet
+deleteAllMS x s = deleteNMS (countMS x s) x s
 
 deleteMinMS :: IntMultiSet -> IntMultiSet
 deleteMinMS s = deleteMS (findMinMS s) s
@@ -1916,6 +2211,22 @@ findKthGE x k set = aux 0 x
         then aux cnt' (v + 1)
         else return v
 
+deleteViewMS :: (Int -> IntMultiSet -> Maybe Int) -> Int -> IntMultiSet -> ([(Int, Int)], IntMultiSet)
+deleteViewMS f x s0 = loop s0 []
+  where
+    loop s acc = case f x s of
+      Just v ->
+        let cnt = countMS v s
+            s' = deleteNMS cnt v s
+         in loop s' ((v, cnt) : acc)
+      Nothing -> (acc, s)
+
+deleteGEViewMS, deleteGTViewMS, deleteLEViewMS, deleteLTViewMS :: Int -> IntMultiSet -> ([(Int, Int)], IntMultiSet)
+deleteGEViewMS = deleteViewMS lookupGEMS
+deleteGTViewMS = deleteViewMS lookupGTMS
+deleteLEViewMS = deleteViewMS lookupLEMS
+deleteLTViewMS = deleteViewMS lookupLTMS
+
 {-- Binary Indexed Tree --}
 
 type BIT a v = a Int v
@@ -1966,10 +2277,10 @@ countInversion :: (VUM.Unbox a, Ord a) => [a] -> Int
 countInversion xs = runST $ do
   -- xs 内に被りがあっても大丈夫にする
   let xs' =
-        VU.map fst
-          $ VU.modify (VAI.sortBy (\(x, y) (x', y') -> compare (y, x) (y', x')))
-          $ VU.indexed
-          $ VU.fromList xs
+        VU.map fst $
+          VU.modify (VAI.sortBy (\(x, y) (x', y') -> compare (y, x) (y', x'))) $
+            VU.indexed $
+              VU.fromList xs
 
       k = VU.length xs'
 
@@ -2032,14 +2343,15 @@ accumTree :: (IArray a e, Ix v) => (e -> e' -> e) -> TreeGraph a v e -> [(v, e')
 accumTree combine tree@TreeGraph {valuesTG} ies = tree {valuesTG = accum combine valuesTG ies}
 
 foldTreeTopDown ::
-  (MArray a2 e m, IArray a1 e, IArray UArray v, Ix v) =>
+  forall a i e.
+  (IArray a e, IArray UArray i, Ix i) =>
   (e -> e -> e) ->
-  TreeGraph a1 v e ->
-  m (a2 v e)
-foldTreeTopDown f TreeGraph {..} = do
+  TreeGraph a i e ->
+  a i e
+foldTreeTopDown f TreeGraph {..} = runST $ do
   let vs = (map fst . sortOn snd) (assocs distTG)
 
-  dp <- thaw valuesTG
+  dp <- thaw valuesTG :: ST s (STArray s i e)
 
   for_ vs $ \v -> do
     let us = filter (/= parentTG ! v) $ nextStatesTG v
@@ -2048,35 +2360,60 @@ foldTreeTopDown f TreeGraph {..} = do
       x <- readArray dp u
       writeArray dp u (f acc x)
 
-  return dp
+  freeze dp
+
+-- 親から子へ一度に配るDP
+-- f の引数は f acc us で、us は頂点番号 (他と IF が違うのに注意)
+-- 戻り値は accumArray 的に [(u, val), ..] で返す
+accumTreeTopDown ::
+  forall a i e t b.
+  (Foldable t, IArray a e, IArray UArray i, Ix i) =>
+  (e -> [i] -> t (i, b)) ->
+  (e -> b -> e) ->
+  TreeGraph a i e ->
+  a i e
+accumTreeTopDown f combine TreeGraph {..} = runST $ do
+  let vs = (map fst . sortOn snd) (assocs distTG)
+
+  dp <- thaw valuesTG :: ST s (STArray s i e)
+
+  for_ vs $ \v -> do
+    let us = filter (/= parentTG ! v) (nextStatesTG v)
+    acc <- readArray dp v
+    for_ (f acc us) $ \(u, x') -> do
+      modifyArray dp u (`combine` x')
+
+  freeze dp
 
 foldTreeBottomUp ::
-  (MArray a2 e m, IArray a1 e, IArray UArray v, Ix v) =>
+  forall a i e.
+  (IArray a e, IArray UArray i, Ix i) =>
   (e -> e -> e) ->
-  TreeGraph a1 v e ->
-  m (a2 v e)
-foldTreeBottomUp f TreeGraph {..} = do
+  TreeGraph a i e ->
+  a i e
+foldTreeBottomUp f TreeGraph {..} = runST $ do
   let vs = (map fst . sortOn (Down . snd)) (assocs distTG)
 
-  dp <- thaw valuesTG
+  dp <- thaw valuesTG :: ST s (STArray s i e)
 
   for_ (init vs) $ \v -> do
     acc <- readArray dp (parentTG ! v)
     x <- readArray dp v
     writeArray dp (parentTG ! v) (f x acc)
 
-  return dp
+  freeze dp
 
 -- 子から親に一度に集める DP (もらう DP)
 accumTreeBottomUp ::
-  (MArray a2 e m, IArray a1 e, IArray UArray v, Ix v) =>
+  forall a i e.
+  (IArray a e, IArray UArray i, Ix i) =>
   ([e] -> e -> e) ->
-  TreeGraph a1 v e ->
-  m (a2 v e)
-accumTreeBottomUp f TreeGraph {..} = do
+  TreeGraph a i e ->
+  a i e
+accumTreeBottomUp f TreeGraph {..} = runST $ do
   let vs = (map fst . sortOn (Down . snd)) (assocs distTG)
 
-  dp <- thaw valuesTG
+  dp <- thaw valuesTG :: ST s (STArray s i e)
 
   for_ vs $ \v -> do
     let us = filter (/= parentTG ! v) (nextStatesTG v)
@@ -2085,7 +2422,8 @@ accumTreeBottomUp f TreeGraph {..} = do
     acc <- readArray dp v
     xs <- traverse (readArray dp) us
     writeArray dp v (f xs acc)
-  return dp
+
+  freeze dp
 
 {-- GridSet --}
 
@@ -2116,7 +2454,7 @@ isShiftedGS s1 s2
   | Set.null s1 && Set.null s2 = True
   | otherwise = do
       let diff = zipWith (-) (Set.toList s1) (Set.toList s2)
-      Set.size (Set.fromList diff) == 1
+      allSame diff
 
 {-- 2D CumSum --}
 
@@ -2152,6 +2490,39 @@ rectRangeSum :: UArray (Int, Int) Int -> (Int, Int) -> (Int, Int) -> Int
 -- FIXME: 本当はこう定義したいが関数呼び出しにより速度が犠牲になる
 -- rectRangeSum s = rectRangeQuery (s !)
 rectRangeSum s (a, b) (c, d) = s ! (c, d) - s ! (a, d) - s ! (c, b) + s ! (a, b)
+
+{-- 3D CumSum --}
+
+-- 三次元配列から三次元累積和を構築する (速度を稼ぐため MArray を利用)
+-- ((1,1,1), (h, w, d)) -> ((1,1,1), (h+1, w+1, d+1)) になる (+1 は scanl の 0 が追加される)
+fromArrayCuboidCS :: UArray (Int, Int, Int) Int -> UArray (Int, Int, Int) Int
+fromArrayCuboidCS as = runSTUArray $ do
+  s <- newArray b (0 :: Int)
+
+  for_ (range (bounds as)) $ \(x, y, z) -> do
+    writeArray s (x + 1, y + 1, z + 1) (as ! (x, y, z))
+
+  for_ [(x, y, z) | x <- [lh .. uh + 1], y <- [lw .. uw], z <- [ld .. ud + 1]] $ \(x, y, z) -> do
+    val <- readArray s (x, y, z)
+    modifyArray s (x, y + 1, z) (+ val)
+
+  for_ [(x, y, z) | x <- [lh .. uh], y <- [lw .. uw + 1], z <- [ld .. ud + 1]] $ \(x, y, z) -> do
+    val <- readArray s (x, y, z)
+    modifyArray s (x + 1, y, z) (+ val)
+
+  for_ [(x, y, z) | x <- [lh .. uh + 1], y <- [lw .. uw + 1], z <- [ld .. ud]] $ \(x, y, z) -> do
+    val <- readArray s (x, y, z)
+    modifyArray s (x, y, z + 1) (+ val)
+
+  return s
+  where
+    ((lh, lw, ld), (uh, uw, ud)) = bounds as
+    b = ((lh, lw, ld), (uh + 1, uw + 1, ud + 1))
+
+-- 左上奥 (a, b, c) 右下手前 (d, e, f) に対する3次元累積和をクエリする / 半開区間
+-- ex) cuboidRangeSum cs (lx, ly, lz) (rx +1, ry + 1, rz + 1)
+cuboidRangeSum :: UArray (Int, Int, Int) Int -> (Int, Int, Int) -> (Int, Int, Int) -> Int
+cuboidRangeSum s (a, b, c) (d, e, f) = s ! (d, e, f) - s ! (a, e, f) - s ! (d, b, f) - s ! (d, e, c) + s ! (a, b, f) + s ! (a, e, c) + s ! (d, b, c) - s ! (a, b, c)
 
 {-- Data.Sequence --}
 
@@ -2240,7 +2611,7 @@ newListST combine identity b xs = do
   return tree
 
 getElemsST :: (MArray a e m) => SegmentTree a e -> m [e]
-getElemsST tree@SegmentTree {boundsST} = traverse (\i -> rangeQueryST tree i (i + 1)) (range boundsST)
+getElemsST tree@SegmentTree {boundsST} = traverse (readST tree) (range boundsST)
 
 getAssocsST :: (MArray a e m) => SegmentTree a e -> m [(Int, e)]
 getAssocsST tree@SegmentTree {boundsST} =
@@ -2298,10 +2669,14 @@ rangeQueryST SegmentTree {boundsST = (lb, _), ..} a b =
     identityST
 {-# INLINE rangeQueryST #-}
 
-{-- Lazy Segment Tree --}
+readST :: (MArray a b m) => SegmentTree a b -> Int -> m b
+readST seg i = rangeQueryST seg i (i + 1)
+{-# INLINE readST #-}
+
+{-- MVector Lazy Segment Tree --}
 
 -- 0-based index
-data LazySegmentTree a e e' = LazySegmentTree
+data LazySegmentTree m e e' = LazySegmentTree
   { nLST :: Int, -- 要素数
     sizeLST :: Int, -- ノードサイズ
     heightLST :: Int, -- 木の高さ
@@ -2309,34 +2684,31 @@ data LazySegmentTree a e e' = LazySegmentTree
     -- 値のモノイド
     combineLST :: e -> e -> e,
     identityLST :: e,
-    nodeLST :: a Int e, -- ノード
-
+    nodeLST :: VUM.MVector (PrimState m) e,
     -- 作用のモノイド
     combineLazy :: e' -> e' -> e', -- 合成 (遅延操作を貯める)
     identityLazy :: e',
-    lazyLST :: a Int e', -- 遅延データのノード
+    lazyLST :: VUM.MVector (PrimState m) e',
     reflectLST :: e -> e' -> e -- 写像 (遅延操作のデータへの反映)
   }
 
--- 要素数 n の遅延評価セグメント木を作る
 newLST ::
-  (MArray a e m, MArray a e' m, Eq e, Eq e') =>
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
   Int ->
   (e -> e -> e) ->
   e ->
   (e' -> e' -> e') ->
   e' ->
   (e -> e' -> e) ->
-  m (LazySegmentTree a e e')
+  m (LazySegmentTree m e e')
 newLST n combine identity combineLazy identityLazy reflect = do
   let size = pow2 n
       height = log2GE size
 
-  -- 必要な配列サイズは本来 2N - 1 だが、少し大きめに持っておいて問題ない
-  node <- newArray (0, 2 * size) identity
-  lazy <- newArray (0, 2 * size) identityLazy
-  return
-    $ LazySegmentTree
+  node <- VUM.replicate (2 * size) identity
+  lazy <- VUM.replicate (2 * size) identityLazy
+  return $
+    LazySegmentTree
       n
       size
       height
@@ -2352,23 +2724,22 @@ newLST n combine identity combineLazy identityLazy reflect = do
     pow2 1 = 2
     pow2 x = until (>= x) (* 2) 1
 
--- リストで与えた初期値で木を初期化する
 buildLST ::
-  (MArray a e m, MArray a e' m, Eq e, Eq e') =>
-  LazySegmentTree a e e' ->
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
   [e] ->
   m ()
 buildLST LazySegmentTree {..} xs = do
   for_ (zip [sizeLST ..] xs) $ \(i, x) -> do
-    writeArray nodeLST i $! x
+    VUM.write nodeLST i x
 
   for_ [sizeLST - 1, sizeLST - 2 .. 1] $ \i -> do
-    dataL <- readArray nodeLST (i `shiftL` 1)
-    dataR <- readArray nodeLST (i `shiftL` 1 .|. 1)
-    writeArray nodeLST i $! combineLST dataL dataR
+    dataL <- VUM.read nodeLST (i `shiftL` 1)
+    dataR <- VUM.read nodeLST (i `shiftL` 1 .|. 1)
+    VUM.write nodeLST i $! combineLST dataL dataR
 
 newListLST ::
-  (MArray a e m, MArray a e' m, Eq e, Eq e') =>
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
   Int ->
   (e -> e -> e) ->
   e ->
@@ -2376,16 +2747,22 @@ newListLST ::
   e' ->
   (e -> e' -> e) ->
   [e] ->
-  m (LazySegmentTree a e e')
+  m (LazySegmentTree m e e')
 newListLST n combine identity combineLazy identityLazy reflect xs = do
   tree <- newLST n combine identity combineLazy identityLazy reflect
   buildLST tree xs
   return tree
 
-getElemsLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> m [e]
+getElemsLST ::
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
+  m [e]
 getElemsLST tree@LazySegmentTree {nLST} = traverse (readLST tree) [0 .. (nLST - 1)]
 
-getAssocsLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> m [(Int, e)]
+getAssocsLST ::
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
+  m [(Int, e)]
 getAssocsLST tree@LazySegmentTree {nLST} =
   traverse
     ( \i -> do
@@ -2394,37 +2771,45 @@ getAssocsLST tree@LazySegmentTree {nLST} =
     )
     [0 .. (nLST - 1)]
 
-_propagateLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> Int -> m ()
+_propagateLST ::
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
+  Int ->
+  m ()
 _propagateLST LazySegmentTree {..} i = do
   for_ [heightLST, heightLST - 1 .. 1] $ \h -> do
     let parent = (i + sizeLST) `shiftR` h
-    x <- readArray lazyLST parent
+    x <- VUM.read lazyLST parent
 
     when (x /= identityLazy) $ do
-      updateArray combineLazy lazyLST (parent `shiftL` 1) x
-      updateArray combineLazy lazyLST (parent `shiftL` 1 .|. 1) x
-      updateArray reflectLST nodeLST parent x
-      writeArray lazyLST parent $! identityLazy
+      VUM.modify lazyLST (`combineLazy` x) (parent `shiftL` 1)
+      VUM.modify lazyLST (`combineLazy` x) (parent `shiftL` 1 .|. 1)
+      VUM.modify nodeLST (`reflectLST` x) parent
+      VUM.write lazyLST parent identityLazy
 {-# INLINE _propagateLST #-}
 
-_updateFromBottomLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> Int -> m ()
+_updateFromBottomLST ::
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
+  Int ->
+  m ()
 _updateFromBottomLST LazySegmentTree {..} i = do
   flip fix (i + sizeLST) $ \loop !cur -> do
     when (cur > 1) $ do
       let parent = cur `shiftR` 1
-      dataL <- readArray nodeLST (parent `shiftL` 1)
-      dataR <- readArray nodeLST (parent `shiftL` 1 .|. 1)
-      lazyL <- readArray lazyLST (parent `shiftL` 1)
-      lazyR <- readArray lazyLST (parent `shiftL` 1 .|. 1)
-      writeArray nodeLST parent $! combineLST (reflectLST dataL lazyL) (reflectLST dataR lazyR)
+      dataL <- VUM.read nodeLST (parent `shiftL` 1)
+      dataR <- VUM.read nodeLST (parent `shiftL` 1 .|. 1)
+      lazyL <- VUM.read lazyLST (parent `shiftL` 1)
+      lazyR <- VUM.read lazyLST (parent `shiftL` 1 .|. 1)
+      VUM.write nodeLST parent $!
+        combineLST (reflectLST dataL lazyL) (reflectLST dataR lazyR)
       loop parent
 {-# INLINE _updateFromBottomLST #-}
 
--- 区間更新
--- [a, b) が更新したい半開区間
+-- 区間更新 [a, b)
 rangeUpdateLST ::
-  (MArray a e m, MArray a e' m, Eq e, Eq e') =>
-  LazySegmentTree a e e' ->
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
   Int ->
   Int ->
   e' ->
@@ -2439,14 +2824,14 @@ rangeUpdateLST tree@LazySegmentTree {..} a b x = do
           l' <-
             if (l .&. 1) == 1
               then do
-                updateArray combineLazy lazyLST l x
+                VUM.modify lazyLST (`combineLazy` x) l
                 return (l + 1)
               else return l
 
           r' <-
             if (r .&. 1) == 1
               then do
-                updateArray combineLazy lazyLST (r - 1) x
+                VUM.modify lazyLST (`combineLazy` x) (r - 1)
                 return (r - 1)
               else return r
 
@@ -2459,11 +2844,10 @@ rangeUpdateLST tree@LazySegmentTree {..} a b x = do
   _updateFromBottomLST tree (b - 1)
 {-# INLINE rangeUpdateLST #-}
 
--- 区間取得
--- [a, b) が求めたい半開区間
+-- 区間取得 [a, b)
 rangeQueryLST ::
-  (MArray a e m, MArray a e' m, Eq e, Eq e') =>
-  LazySegmentTree a e e' ->
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
   Int ->
   Int ->
   m e
@@ -2475,10 +2859,10 @@ rangeQueryLST tree@LazySegmentTree {..} a b = do
     ( \loop !l !r !accL !accR ->
         if l < r
           then do
-            dataL <- readArray nodeLST l
-            dataR <- readArray nodeLST (r - 1)
-            lazyL <- readArray lazyLST l
-            lazyR <- readArray lazyLST (r - 1)
+            dataL <- VUM.read nodeLST l
+            dataR <- VUM.read nodeLST (r - 1)
+            lazyL <- VUM.read lazyLST l
+            lazyR <- VUM.read lazyLST (r - 1)
 
             let valueL = reflectLST dataL lazyL
                 valueR = reflectLST dataR lazyR
@@ -2499,11 +2883,21 @@ rangeQueryLST tree@LazySegmentTree {..} a b = do
     identityLST
 {-# INLINE rangeQueryLST #-}
 
-readLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> Int -> m e
+-- 1点取得 / 1点更新
+readLST ::
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
+  Int ->
+  m e
 readLST tree i = rangeQueryLST tree i (i + 1)
 {-# INLINE readLST #-}
 
-updateLST :: (MArray a e m, MArray a e' m, Eq e, Eq e') => LazySegmentTree a e e' -> Int -> e' -> m ()
+updateLST ::
+  (PrimMonad m, VUM.Unbox e, VUM.Unbox e', Eq e, Eq e') =>
+  LazySegmentTree m e e' ->
+  Int ->
+  e' ->
+  m ()
 updateLST tree i = rangeUpdateLST tree i (i + 1)
 {-# INLINE updateLST #-}
 
@@ -2588,22 +2982,49 @@ complementPowersetBS :: BitSet -> BitSet -> [BitSet]
 complementPowersetBS (BitSet base) (BitSet s) = powersetBS (BitSet (xor base s))
 
 toListBS :: BitSet -> [Int]
-toListBS (BitSet x) = reverse $ loop (1, x) []
+toListBS (BitSet 0) = []
+toListBS (BitSet x0) = go x0
   where
-    loop (_, 0) xs = xs
-    loop (i, v) xs
-      | q == 0 = loop (i + 1, p) xs
-      | otherwise = loop (i + 1, p) (i : xs)
-      where
-        (p, q) = v `divMod` 2
+    go 0 = []
+    go x =
+      -- tz = 0-origin のビット位置 (LSB が位置 0)
+      let tz = countTrailingZeros x
+          i = tz + 1
+          x' = clearBit x tz -- そのビットをクリア
+       in i : go x'
 
 instance Show BitSet where
   showsPrec p xs =
-    showParen (p > 10)
-      $ showString "fromList "
-      . shows (toListBS xs)
+    showParen (p > 10) $
+      showString "fromList "
+        . shows (toListBS xs)
 
 -- TODO: findMin, findMax, lookup, difference etc
+
+-- n をビットフラグと見立てた時の、ビットが立っている箇所の冪集合を10進で返す
+-- >>> bitPowerset 7
+-- >>> bitPowerset 5
+-- >>> bitPowerset 3
+-- [7,6,5,4,3,2,1]
+-- [5,4,1]
+-- [3,2,1]
+bitPowerset :: Int -> [Int]
+bitPowerset n = unfoldr f n
+  where
+    f 0 = Nothing
+    f i = Just (i, (i - 1) .&. n)
+{-# INLINE bitPowerset #-}
+
+-- m を基準に整数 n のビットの立っていない箇所の冪集合を10進で返す
+-- つまり bitPowerset の補集合
+-- >>> bitComplementPowerset 7 1
+-- >>> bitComplementPowerset 7 4
+-- >>> bitComplementPowerset 7 5
+-- [6,4,2]
+-- [3,2,1]
+-- [2]
+bitComplementPowerset :: Int -> Int -> [Int]
+bitComplementPowerset m n = bitPowerset (xor m n)
 
 {-- 座標圧縮 --}
 
@@ -2613,9 +3034,8 @@ instance Show BitSet where
 zaatsuRank :: (IArray a e, VU.Unbox e, Ord e) => Int -> [e] -> (a Int e, e -> Int)
 zaatsuRank i as = (rank, ix)
   where
-    xs = VU.uniq $ VU.modify (VAI.sortBy compare) (VU.fromList as)
-    xs' = VU.map (first (+ i)) (VU.indexed xs)
-    rank = array (i, i + VU.length xs' - 1) (VU.toList xs')
+    xs = indexed i (nubOrd' as)
+    rank = array (i, i + length xs - 1) xs
     ix x = boundGE x rank
 
 -- i はランキング一位の値。典型的には 0始まりか 1始まり
@@ -2625,6 +3045,33 @@ zaatsu :: Int -> [Int] -> [Int]
 zaatsu i as = [ix a | a <- as]
   where
     (_, ix) = zaatsuRank @UArray i as
+
+{-- Utility --}
+
+-- | 区間 b が (l, r) を部分区間として包含しているか
+isSubrangeOf :: (Ix a) => (a, a) -> (a, a) -> Bool
+isSubrangeOf (l, r) b = inRange b l && inRange b r
+
+-- K ビットのビット列を固定幅キューとみなして後ろから値を push する
+pushBackBit :: (Bits a, Num a) => Int -> a -> a -> a
+pushBackBit k b bits = (shiftL bits 1 .|. b) .&. (bit k - 1)
+
+-- N x N グリッドの対角線のマス
+diagonals :: (Num b, Enum b) => b -> [[(b, b)]]
+diagonals n = [zip [1 .. n] [1 .. n], zip [1 .. n] [n, n - 1 .. 1]]
+
+-- >>> mex []
+-- 0
+-- >>> mex [1]
+-- 0
+-- >>> mex [0,1,2]
+-- 3
+-- >>> mex [0,1,50]
+-- 2
+mex :: [Int] -> Int
+mex xs = fromJust $ find (`IS.notMember` set) [0 ..]
+  where
+    set = IS.fromList xs
 
 {-- trace --}
 

@@ -1,0 +1,426 @@
+{-# LANGUAGE CPP #-}
+
+import           Control.Monad
+import           Control.Monad.ST
+import           Control.Monad.State
+import           Data.Array.IArray
+import           Data.Array.ST
+import           Data.Array.Unboxed           (UArray)
+import           Data.Bool
+import qualified Data.ByteString.Builder      as BSB
+import qualified Data.ByteString.Char8        as BS
+import qualified Data.ByteString.Lazy.Char8   as BSL
+import           Data.Char
+import           Data.Foldable
+import           Data.HashMap.Strict          (HashMap)
+import qualified Data.HashMap.Strict          as HashMap
+import           Data.Ix                      (Ix)
+import qualified Data.List                    as L
+import           Data.List.Extra
+import           Data.Map.Strict              (Map)
+import qualified Data.Map.Strict              as Map
+import           Data.Maybe
+import           Data.Set                     (Set)
+import qualified Data.Set                     as Set
+import qualified Data.Vector                  as V
+import qualified Data.Vector.Algorithms.Intro as VAIT
+import qualified Data.Vector.Generic          as VG
+import qualified Data.Vector.Unboxed          as VU
+import           Data.Word
+import           Debug.Trace                  (traceShow)
+
+-- {{{ IO
+
+getInts :: IO [Int]
+getInts = map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
+
+getIntegers :: IO [Integer]
+getIntegers = map (fst . fromJust . BS.readInteger) . BS.words <$> BS.getLine
+
+getTuple :: IO (Int, Int)
+getTuple = do
+  [a, b] <- getInts
+  return (a, b)
+
+printList :: (Show a) => [a] -> IO ()
+printList = putStrLn . unwords . map show
+
+printTuple :: (Show a) => (a, a) -> IO ()
+printTuple (i, j) = printList [i, j]
+
+yn :: Bool -> String
+yn = bool "No" "Yes"
+
+printYn :: Bool -> IO ()
+printYn = putStrLn . yn
+
+-- }}}
+
+-- {{{ IO Array
+
+getArrLn :: (IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
+getArrLn reader = do
+  bs <- BS.getLine
+  let parsed = L.unfoldr reader bs
+  let n = length parsed
+  return $ listArray (0, n - 1) parsed
+
+getIntArrLn :: (IArray a Int) => IO (a Int Int)
+getIntArrLn = getArrLn (BS.readInt . BS.dropWhile isSpace)
+
+getIntegerArrLn :: (IArray a Integer) => IO (a Int Integer)
+getIntegerArrLn = getArrLn (BS.readInteger . BS.dropWhile isSpace)
+
+-- | Array要素を改行区切りで出力
+printArrInLines :: (IArray a Int, Ix i) => a i Int -> IO ()
+printArrInLines = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty . elems
+
+-- | Array要素を空白区切りで出力
+printArrInSpc :: (IArray a Int, Ix i) => a i Int -> IO ()
+printArrInSpc = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty . elems
+
+getVecULn :: Int -> IO (VU.Vector Int)
+getVecULn n = do VU.unfoldrN n (BS.readInt . BS.dropWhile (<= ' ')) <$> BS.getLine
+
+-- | Vector要素を改行区切りで出力
+printVecInLines :: VU.Vector Int -> IO ()
+printVecInLines = BSL.putStr . BSB.toLazyByteString . VU.foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty
+
+-- | Vector要素を空白区切りで出力
+printVecInSpc :: VU.Vector Int -> IO ()
+printVecInSpc = BSL.putStr . BSB.toLazyByteString . VU.foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty
+
+getIntGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Int)
+getIntGrid b@((s, _), (h, _)) = do
+  xs <- replicateM (h + 1 - s) getInts
+  return (listArray b $ concat xs)
+
+getCharGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Char)
+getCharGrid b@((s, _), (h, _)) = do
+  xs <- replicateM (h + 1 - s) (BS.filter (/= ' ') <$> BS.getLine)
+  return (listArray @UArray b $ BS.unpack $ BS.concat xs)
+
+printIntGrid :: (Show e, IArray a e, Ix v) => a (v, Int) e -> IO ()
+printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (elems grid)
+  where
+    ((_, w1), (_, w2)) = bounds grid
+    w = w2 + 1 - w1
+
+printCharGrid :: (IArray a Char, Ix v) => a (v, Int) Char -> IO ()
+printCharGrid grid = traverse_ putStrLn $ chunksOf w (elems grid)
+  where
+    ((_, w1), (_, w2)) = bounds grid
+    w = w2 + 1 - w1
+
+-- }}}
+
+--- {{{ Grid
+
+-- 反時計回り に90度回転
+rotateGrid :: (IArray UArray e) => UArray (Int, Int) e -> UArray (Int, Int) e
+rotateGrid grid =
+  listArray newBnds
+    [ grid ! newIndex i j
+    | i <- [rMin' .. rMax'], j <- [cMin' .. cMax']
+    ]
+  where
+    -- 元の配列の境界
+    ((rMin, cMin), (rMax, cMax)) = bounds grid
+    
+    -- 回転後の新しい配列の境界
+    -- (r, c) -> (c, r) になるため、rとcの範囲が入れ替わる
+    newBnds@((rMin', cMin'), (rMax', cMax')) = ((cMin, rMin), (cMax, rMax))
+
+    -- (i', j') は回転後の座標
+    -- (i, j) は元の座標
+    -- 元の座標 (i, j) = newIndex (i', j')
+    -- 反時計回り (CCW): (i', j') の要素は、元の配列の (rMax - j' + rMin, i') の値
+    newIndex :: Int -> Int -> (Int, Int)
+    newIndex i' j' = (rMax + rMin - j', i')
+
+shiftGrid :: (IArray UArray e) => UArray (Int, Int) e -> (Int, Int) -> UArray (Int, Int) e
+shiftGrid grid (s, t) =
+  listArray bnds [grid ! (loop rMin rMax i s, loop cMin cMax j t) | i <- [rMin .. rMax], j <- [cMin .. cMax]]
+  where
+    bnds@((rMin, cMin), (rMax, cMax)) = bounds grid
+    loop low high curr shift =
+      let len = high - low + 1
+          offset = curr - low
+       in low + ((offset + shift) `mod` len)
+
+-- グリッドの配列から二次元累積和を構築する (速度を稼ぐため MArray を利用)
+-- ((1,1), (h, w)) -> ((1, 1), (h + 1, w + 1)) になる (+1 は scanl の 0 が追加される)
+prefixSumGridArray :: UArray (Int, Int) Int -> UArray (Int, Int) Int
+prefixSumGridArray as = runSTUArray $ do
+  s <- newArray b (0 :: Int)
+
+  -- 元の値を s の対応する (i+1, j+1) にコピー
+  for_ (range (bounds as)) $ \(i, j) -> do
+    writeArray s (i + 1, j + 1) (as ! (i, j))
+
+  -- 行方向の累積和 (i=lh..uh+1, j=lw..uw)
+  for_ [(i, j) | i <- [lh .. uh + 1], j <- [lw .. uw]] $ \(i, j) -> do
+    x <- readArray s (i, j)
+    modifyArray s (i, j + 1) (+ x)
+
+  -- 列方向の累積和 (j=lw..uw+1, i=lh..uh)
+  for_ [(i, j) | j <- [lw .. uw + 1], i <- [lh .. uh]] $ \(i, j) -> do
+    x <- readArray s (i, j)
+    modifyArray s (i + 1, j) (+ x)
+
+  return s
+  where
+    ((lh, lw), (uh, uw)) = bounds as
+    b = ((lh, lw), (uh + 1, uw + 1))
+
+rectRangeSum :: UArray (Int, Int) Int -> (Int, Int) -> (Int, Int) -> Int
+rectRangeSum s (a, b) (c, d) = s ! (c, d) - s ! (a, d) - s ! (c, b) + s ! (a, b)
+
+-- }}}
+
+--- {{{ Tuple
+
+instance (Num a) => Num (a, a) where
+  (x1, x2) + (y1, y2) = (x1 + y1, x2 + y2)
+  (x1, x2) - (y1, y2) = (x1 - y1, x2 - y2)
+  (x1, x2) * (y1, y2) = (x1 * y1, x2 * y2)
+  negate (x1, x2) = (negate x1, negate x2)
+  abs (x1, x2) = (abs x1, abs x2)
+  signum (x1, x2) = (signum x1, signum x2)
+  fromInteger n = (fromInteger n, fromInteger n)
+
+--- }}}
+
+-- {{{ List
+
+-- | Count the number of elements satisfying a predicate
+countBy :: (Foldable t) => (e -> Bool) -> t e -> Int
+countBy predicate = foldr (\a acc -> if predicate a then acc + 1 else acc) 0
+
+-- }}}
+
+-- {{{ Binary Search
+
+-- | 左が false / 右が true で境界を引く
+bisect :: (Integral a) => (a, a) -> (a -> Bool) -> (a, a)
+bisect (ng, ok) f
+  | abs (ok - ng) == 1 = (ng, ok)
+  | f m = bisect (ng, m) f
+  | otherwise = bisect (m, ok) f
+  where
+    m = (ok + ng) `div` 2
+
+-- | 左が true / 右が false で境界を引く
+bisect2 :: (Integral a) => (a, a) -> (a -> Bool) -> (a, a)
+bisect2 (ok, ng) f
+  | abs (ng - ok) == 1 = (ok, ng)
+  | f m = bisect2 (m, ng) f
+  | otherwise = bisect2 (ok, m) f
+  where
+    m = (ok + ng) `div` 2
+
+-- | 左が false / 右が true で境界を引く
+bisectM :: (Monad m, Integral a) => (a, a) -> (a -> m Bool) -> m (a, a)
+bisectM (ng, ok) f
+  | abs (ok - ng) == 1 = return (ng, ok)
+  | otherwise = do
+      x <- f mid
+      if x
+        then bisectM (ng, mid) f
+        else bisectM (mid, ok) f
+  where
+    mid = (ok + ng) `div` 2
+
+lookupGE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupGE x xs = do
+  let (_, ub) = bounds xs
+      ok = boundGE x xs
+
+  if ok == succ ub
+    then Nothing
+    else Just (xs ! ok)
+
+lookupGT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupGT x xs = do
+  let (_, ub) = bounds xs
+      i = boundGT x xs
+
+  if i == succ ub
+    then Nothing
+    else Just (xs ! i)
+
+lookupLT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupLT x xs = do
+  let (lb, _) = bounds xs
+      i = boundLT x xs
+
+  if i == pred lb
+    then Nothing
+    else Just (xs ! i)
+
+lookupLE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupLE x xs = do
+  let (lb, _) = bounds xs
+      i = boundLE x xs
+
+  if i == pred lb
+    then Nothing
+    else Just (xs ! i)
+
+boundGE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundGE x xs = do
+  let (lb, ub) = bounds xs
+      (_, !ok) = bisect (pred lb, succ ub) (\i -> xs ! i >= x)
+  ok
+
+boundGT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundGT x xs = do
+  let (lb, ub) = bounds xs
+      (_, !ok) = bisect (pred lb, succ ub) (\i -> xs ! i > x)
+  ok
+
+boundLT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundLT x xs = do
+  let (lb, ub) = bounds xs
+      (!ng, _) = bisect (pred lb, succ ub) (\i -> xs ! i >= x)
+  ng
+
+boundLE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundLE x xs = do
+  let (lb, ub) = bounds xs
+      (!ng, _) = bisect (pred lb, succ ub) (\i -> xs ! i > x)
+  ng
+
+-- }}}
+
+-- {{{ Shakutori
+
+-- Code borrowed from 4tsuzuru on Zenn: "Haskellでしゃくとり法を攻略する"
+-- https://zenn.dev/osushi0x/articles/e5bd9fe60abee4
+shakutori ::
+  (a -> b -> Bool) -> -- 条件 p
+  (b -> a -> b) -> -- 右端を伸ばす演算 op
+  (b -> a -> b) -> -- 左端を縮める演算 invOp
+  b -> -- 初期値 identity
+  [a] -> -- 入力リスト as
+  [Int] -- 条件を満たす部分列の長さのリスト
+shakutori p op invOp identity as = go as as 0 identity
+  where
+    -- 右端が空になったら、左端を1つ縮める
+    go lls@(l : ls) [] len res = len : go ls [] (len - 1) (invOp res l)
+    go lls@(l : ls) rrs@(r : rs) len res
+      -- 条件 p を満たすなら、右端を1つ伸ばす
+      | p r res = go lls rs (len + 1) (op res r)
+      -- 長さが0であれば、スキップする
+      | len == 0 = 0 : go ls rs 0 identity
+      -- 条件 p を満たさないなら、左端を1つ縮める
+      | otherwise = len : go ls rrs (len - 1) (invOp res l)
+    go _ _ _ _ = []
+
+-- }}}
+
+--- {{{ DP
+
+-- 畳み込みDP
+-- 時間的遷移時に、状態空間が前の状態を引き継ぐ (accum)
+-- ex) accumDP @UArray f max minBound (0, wx) [(0, 0)] wvs
+accumDP ::
+  ( IArray a e,
+    Ix v,
+    Eq e,
+    Show e,
+    Show v,
+    Show (a v e),
+    Foldable t
+  ) =>
+  ((v, e) -> x -> [(v, e')]) -> -- 状態遷移関数 f v / x をみて v の次の遷移可能性を返す
+  (e -> e' -> e) -> -- 緩和の二項演算
+  e -> -- 初期値 (0, minBound, maxBound, False など)
+  (v, v) -> -- 状態空間の下界、上界
+  [(v, e')] -> -- 開始時点の状態
+  t x -> -- 入力 (時間遷移)
+  a v e -- Array or UArray
+accumDP f combine initial (l, u) v0s xs =
+  let dp = accumArray combine initial (l, u) v0s
+   in foldl' transition dp xs
+  where
+    transition dp x =
+      accum combine dp $
+        concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
+      where
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- assocs dp, acc /= initial])
+
+-- 畳み込みDP
+-- 時間的遷移時に、状態空間は前の状態を引き継がず都度リセットされる (accumArray)
+-- ex) accumArrayDP @UArray f max minBound (0, wx) [(0, 0)] wvs
+accumArrayDP ::
+  ( IArray a e,
+    Ix v,
+    Eq e,
+    Show e,
+    Show v,
+    Show (a v e),
+    Foldable t
+  ) =>
+  ((v, e) -> x -> [(v, e')]) -> -- 状態遷移関数 f v / x をみて v の次の遷移可能性を返す
+  (e -> e' -> e) -> -- 緩和の二項演算
+  e -> -- 初期値 (0, minBound, maxBound, False など)
+  (v, v) -> -- 状態空間の下界、上界
+  [(v, e')] -> -- 開始時点の状態
+  t x -> -- 入力 (時間遷移)
+  a v e -- Array or UArray
+accumArrayDP f combine initial (l, u) v0s xs =
+  let dp = accumArray combine initial (l, u) v0s
+   in foldl' transition dp xs
+  where
+    transition dp x =
+      accumArray combine initial (l, u) $
+        concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
+      where
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- assocs dp, acc /= initial])
+
+-- }}}
+
+--- {{{ Primes
+
+-- 上限 m までの素数をリストで返す
+primes :: Int -> [Int]
+primes m = 2 : [i * 2 + 1 | (i, True) <- assocs $ sieveUA m]
+
+-- 内部的なふるい関数（奇数のみを扱う最適化済み）
+sieveUA :: Int -> UArray Int Bool
+sieveUA top = runSTUArray $ do
+  let m = (top - 1) `div` 2
+      r = floor . sqrt $ fromIntegral top + 1
+
+  -- 全てTrue（素数候補）で初期化
+  sieve <- newArray (1, m) True
+
+  -- ふるい落とし処理
+  forM_ [1 .. r `div` 2] $ \i -> do
+    isPrime <- readArray sieve i
+    when isPrime $ do
+      -- 2*i*(i+1) は (2i+1)^2 に対応するインデックス
+      -- 2*i+1 は (2i+1)*2 に対応するステップ（奇数倍のみ）
+      forM_ [2 * i * (i + 1), 2 * i * (i + 2) + 1 .. m] $ \j -> do
+        writeArray sieve j False
+  return sieve
+
+-- }}}
+
+-- {{{ Debug
+
+#ifndef ATCODER
+dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
+#else
+dbg :: Show a => a -> (); dbg = const ()
+#endif
+
+-- }}}
+
+----------------------------------------------------------------------
+
+main :: IO ()
+main = do
+  [n] <- getInts
+  return ()
