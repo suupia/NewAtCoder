@@ -1,6 +1,7 @@
+{-# LANGUAGE CPP #-}
 -- {{{ Pragmas
 {-# LANGUAGE DefaultSignatures #-}
-{-# LANGUAGE CPP #-}
+
 -- }}}
 
 -- {{{ Imports
@@ -39,6 +40,7 @@ import Data.Vector.Generic qualified as VG
 import Data.Vector.Unboxed qualified as VU
 import Data.Vector.Unboxed.Mutable qualified as VUM
 import Debug.Trace (traceShow)
+
 -- }}}
 
 -- {{{ IO
@@ -108,6 +110,7 @@ printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (elem
 -- }}}
 
 -- {{{ auto
+
 -- | Read from a space-delimited `ByteString`.
 class ReadBS a where
   {-# INLINE convertBS #-}
@@ -211,11 +214,14 @@ dbg = const ()
 #endif
 -- }}}
 
-
 {-- Main --}
 
 main :: IO ()
-main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
+main = do
+  [h, w] <- getInts
+  s <- replicateM h getLine
+  let f = map (length . filter (== '#'))
+  let g x = fromJust (elemIndex (maximum x - 1) x)
+  let r = g . f $ s
+  let c = g . f $ transpose s
+  printTuple (r + 1, c + 1)
