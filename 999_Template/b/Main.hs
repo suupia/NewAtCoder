@@ -16,6 +16,8 @@ import           Data.Char
 import           Data.Foldable
 import           Data.HashMap.Strict          (HashMap)
 import qualified Data.HashMap.Strict          as HashMap
+import qualified Data.IntMap                  as IM
+import qualified Data.IntSet                  as IS
 import           Data.Ix                      (Ix)
 import qualified Data.List                    as L
 import           Data.List.Extra

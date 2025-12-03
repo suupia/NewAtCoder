@@ -261,6 +261,13 @@ dbg :: Show a => a -> (); dbg = const ()
 
 main :: IO ()
 main = do
-  [n] <- getInts
-  let !_ = dbg n
-  return ()
+  [x, y, z] <- getInts
+  ss <- getLine
+  let f isOn isOff [] = min isOn isOff
+      f isOn isOff (s:xs) = 
+        let u = if s == 'a' then y else x
+            v = if s == 'a' then x else y
+            !_ = dbg ("isOn", isOn, "isOff", isOff)
+        in f (min (isOn + u) (isOff + v + z)) (min (isOn + u + z) (isOff + v)) xs
+  let ans = f z 0 ss
+  print ans

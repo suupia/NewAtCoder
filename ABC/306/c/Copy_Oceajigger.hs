@@ -1923,7 +1923,7 @@ listTree nextStates r b =
 
 genTree :: (IArray a e, IArray UArray v, Ix v, Num v) => (v -> [v]) -> v -> (v, v) -> (v -> e) -> TreeGraph a v e
 genTree nextStates r b =
-  _treeGraphWithValues nextStates r . genArray b
+  _treeGraphWithValues nextStates r . Main.genArray b
 
 accumArrayTree :: (IArray a e, Ix v, Num v, IArray UArray v) => (v -> [v]) -> v -> (e -> e' -> e) -> e -> (v, v) -> [(v, e')] -> TreeGraph a v e
 accumArrayTree nextStates r combine initial b =
@@ -2035,11 +2035,11 @@ fromArrayCS as = runSTUArray $ do
 
   for_ [(i, j) | i <- [lh .. uh + 1], j <- [lw .. uw]] $ \(i, j) -> do
     x <- readArray s (i, j)
-    modifyArray s (i, j + 1) (+ x)
+    Main.modifyArray s (i, j + 1) (+ x)
 
   for_ [(i, j) | j <- [lw .. uw + 1], i <- [lh .. uh]] $ \(i, j) -> do
     x <- readArray s (i, j)
-    modifyArray s (i + 1, j) (+ x)
+    Main.modifyArray s (i + 1, j) (+ x)
 
   return s
   where

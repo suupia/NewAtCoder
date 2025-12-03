@@ -565,7 +565,6 @@ main = do
   [n] <- getInts
   as <- getInts
   let initMap = HashMap.empty :: HashMap Int [Int]
-  -- let b = initMap HashMap.! 0
   let safeVal mp a = if HashMap.member a mp then mp HashMap.! a else []
   let f mp (a, i) =  HashMap.insert a (i : safeVal mp a) mp
   let xs = foldl' (\acc (a, i) -> f acc (a, i) ) initMap (zip as [1..])
