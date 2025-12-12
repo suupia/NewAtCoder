@@ -5,7 +5,8 @@ import           Control.Monad
 import           Control.Monad.Primitive
 import           Control.Monad.ST
 import           Control.Monad.State
-import           Data.Array.IArray
+import qualified Data.Array.IArray            as A
+import           Data.Array.IO
 import           Data.Array.ST
 import           Data.Array.Unboxed           (UArray)
 import           Data.Bool
@@ -17,6 +18,9 @@ import           Data.Foldable
 import           Data.HashMap.Strict          (HashMap)
 import qualified Data.HashMap.Strict          as HashMap
 import qualified Data.IntMap                  as IM
+import qualified Data.IntMap.Strict           as IMS
+import qualified Data.IntMap.Strict           as IntMap
+import qualified Data.IntSet                  as IntSet
 import qualified Data.IntSet                  as IS
 import           Data.Ix                      (Ix)
 import qualified Data.List                    as L
@@ -63,26 +67,26 @@ printYn = putStrLn . yn
 
 -- {{{ IO Array
 
-getArrLn :: (IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
+getArrLn :: (A.IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
 getArrLn reader = do
   bs <- BS.getLine
   let parsed = L.unfoldr reader bs
   let n = length parsed
-  return $ listArray (0, n - 1) parsed
+  return $ A.listArray (0, n - 1) parsed
 
-getIntArrLn :: (IArray a Int) => IO (a Int Int)
+getIntArrLn :: (A.IArray a Int) => IO (a Int Int)
 getIntArrLn = getArrLn (BS.readInt . BS.dropWhile isSpace)
 
-getIntegerArrLn :: (IArray a Integer) => IO (a Int Integer)
+getIntegerArrLn :: (A.IArray a Integer) => IO (a Int Integer)
 getIntegerArrLn = getArrLn (BS.readInteger . BS.dropWhile isSpace)
 
 -- | Array要素を改行区切りで出力
-printArrInLines :: (IArray a Int, Ix i) => a i Int -> IO ()
-printArrInLines = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty . elems
+printArrInLines :: (A.IArray a Int, Ix i) => a i Int -> IO ()
+printArrInLines = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty . A.elems
 
 -- | Array要素を空白区切りで出力
-printArrInSpc :: (IArray a Int, Ix i) => a i Int -> IO ()
-printArrInSpc = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty . elems
+printArrInSpc :: (A.IArray a Int, Ix i) => a i Int -> IO ()
+printArrInSpc = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty . A.elems
 
 getVecULn :: Int -> IO (VU.Vector Int)
 getVecULn n = do VU.unfoldrN n (BS.readInt . BS.dropWhile (<= ' ')) <$> BS.getLine
@@ -98,23 +102,23 @@ printVecInSpc = BSL.putStr . BSB.toLazyByteString . VU.foldr (\x acc -> BSB.intD
 getIntGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Int)
 getIntGrid b@((s, _), (h, _)) = do
   xs <- replicateM (h + 1 - s) getInts
-  return (listArray b $ concat xs)
+  return (A.listArray b $ concat xs)
 
 getCharGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Char)
 getCharGrid b@((s, _), (h, _)) = do
   xs <- replicateM (h + 1 - s) (BS.filter (/= ' ') <$> BS.getLine)
-  return (listArray @UArray b $ BS.unpack $ BS.concat xs)
+  return (A.listArray @UArray b $ BS.unpack $ BS.concat xs)
 
-printIntGrid :: (Show e, IArray a e, Ix v) => a (v, Int) e -> IO ()
-printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (elems grid)
+printIntGrid :: (Show e, A.IArray a e, Ix v) => a (v, Int) e -> IO ()
+printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (A.elems grid)
   where
-    ((_, w1), (_, w2)) = bounds grid
+    ((_, w1), (_, w2)) = A.bounds grid
     w = w2 + 1 - w1
 
-printCharGrid :: (IArray a Char, Ix v) => a (v, Int) Char -> IO ()
-printCharGrid grid = traverse_ putStrLn $ chunksOf w (elems grid)
+printCharGrid :: (A.IArray a Char, Ix v) => a (v, Int) Char -> IO ()
+printCharGrid grid = traverse_ putStrLn $ chunksOf w (A.elems grid)
   where
-    ((_, w1), (_, w2)) = bounds grid
+    ((_, w1), (_, w2)) = A.bounds grid
     w = w2 + 1 - w1
 
 -- }}}
@@ -145,17 +149,17 @@ modifyArray arr idx updateFn = do
   writeArray arr idx newValue
 
 -- 反時計回り に90度回転
-rotateGrid :: (IArray UArray e) => UArray (Int, Int) e -> UArray (Int, Int) e
+rotateGrid :: (A.IArray UArray e) => UArray (Int, Int) e -> UArray (Int, Int) e
 rotateGrid grid =
-  listArray
+  A.listArray
     newBnds
-    [ grid ! newIndex i j
+    [ grid A.! newIndex i j
       | i <- [rMin' .. rMax'],
         j <- [cMin' .. cMax']
     ]
   where
     -- 元の配列の境界
-    ((rMin, cMin), (rMax, cMax)) = bounds grid
+    ((rMin, cMin), (rMax, cMax)) = A.bounds grid
 
     -- 回転後の新しい配列の境界
     -- (r, c) -> (c, r) になるため、rとcの範囲が入れ替わる
@@ -168,11 +172,11 @@ rotateGrid grid =
     newIndex :: Int -> Int -> (Int, Int)
     newIndex i' j' = (rMax + rMin - j', i')
 
-shiftGrid :: (IArray UArray e) => UArray (Int, Int) e -> (Int, Int) -> UArray (Int, Int) e
+shiftGrid :: (A.IArray UArray e) => UArray (Int, Int) e -> (Int, Int) -> UArray (Int, Int) e
 shiftGrid grid (s, t) =
-  listArray bnds [grid ! (loop rMin rMax i s, loop cMin cMax j t) | i <- [rMin .. rMax], j <- [cMin .. cMax]]
+  A.listArray bnds [grid A.! (loop rMin rMax i s, loop cMin cMax j t) | i <- [rMin .. rMax], j <- [cMin .. cMax]]
   where
-    bnds@((rMin, cMin), (rMax, cMax)) = bounds grid
+    bnds@((rMin, cMin), (rMax, cMax)) = A.bounds grid
     loop low high curr shift =
       let len = high - low + 1
           offset = curr - low
@@ -185,8 +189,8 @@ prefixSumGridArray as = runSTUArray $ do
   s <- newArray b (0 :: Int)
 
   -- 元の値を s の対応する (i+1, j+1) にコピー
-  for_ (range (bounds as)) $ \(i, j) -> do
-    writeArray s (i + 1, j + 1) (as ! (i, j))
+  for_ (range (A.bounds as)) $ \(i, j) -> do
+    writeArray s (i + 1, j + 1) (as A.! (i, j))
 
   -- 行方向の累積和 (i=lh..uh+1, j=lw..uw)
   for_ [(i, j) | i <- [lh .. uh + 1], j <- [lw .. uw]] $ \(i, j) -> do
@@ -200,11 +204,11 @@ prefixSumGridArray as = runSTUArray $ do
 
   return s
   where
-    ((lh, lw), (uh, uw)) = bounds as
+    ((lh, lw), (uh, uw)) = A.bounds as
     b = ((lh, lw), (uh + 1, uw + 1))
 
 rectRangeSum :: UArray (Int, Int) Int -> (Int, Int) -> (Int, Int) -> Int
-rectRangeSum s (a, b) (c, d) = s ! (c, d) - s ! (a, d) - s ! (c, b) + s ! (a, b)
+rectRangeSum s (a, b) (c, d) = s A.! (c, d) - s A.! (a, d) - s A.! (c, b) + s A.! (a, b)
 
 -- }}}
 
@@ -261,64 +265,64 @@ bisectM (ng, ok) f
   where
     mid = (ok + ng) `div` 2
 
-lookupGE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupGE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupGE x xs = do
-  let (_, ub) = bounds xs
+  let (_, ub) = A.bounds xs
       ok = boundGE x xs
 
   if ok == succ ub
     then Nothing
-    else Just (xs ! ok)
+    else Just (xs A.! ok)
 
-lookupGT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupGT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupGT x xs = do
-  let (_, ub) = bounds xs
+  let (_, ub) = A.bounds xs
       i = boundGT x xs
 
   if i == succ ub
     then Nothing
-    else Just (xs ! i)
+    else Just (xs A.! i)
 
-lookupLT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupLT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupLT x xs = do
-  let (lb, _) = bounds xs
+  let (lb, _) = A.bounds xs
       i = boundLT x xs
 
   if i == pred lb
     then Nothing
-    else Just (xs ! i)
+    else Just (xs A.! i)
 
-lookupLE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
+lookupLE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupLE x xs = do
-  let (lb, _) = bounds xs
+  let (lb, _) = A.bounds xs
       i = boundLE x xs
 
   if i == pred lb
     then Nothing
-    else Just (xs ! i)
+    else Just (xs A.! i)
 
-boundGE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundGE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
 boundGE x xs = do
-  let (lb, ub) = bounds xs
-      (_, !ok) = bisect (pred lb, succ ub) (\i -> xs ! i >= x)
+  let (lb, ub) = A.bounds xs
+      (_, !ok) = bisect (pred lb, succ ub) (\i -> xs A.! i >= x)
   ok
 
-boundGT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundGT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
 boundGT x xs = do
-  let (lb, ub) = bounds xs
-      (_, !ok) = bisect (pred lb, succ ub) (\i -> xs ! i > x)
+  let (lb, ub) = A.bounds xs
+      (_, !ok) = bisect (pred lb, succ ub) (\i -> xs A.! i > x)
   ok
 
-boundLT :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundLT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
 boundLT x xs = do
-  let (lb, ub) = bounds xs
-      (!ng, _) = bisect (pred lb, succ ub) (\i -> xs ! i >= x)
+  let (lb, ub) = A.bounds xs
+      (!ng, _) = bisect (pred lb, succ ub) (\i -> xs A.! i >= x)
   ng
 
-boundLE :: (IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
+boundLE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
 boundLE x xs = do
-  let (lb, ub) = bounds xs
-      (!ng, _) = bisect (pred lb, succ ub) (\i -> xs ! i > x)
+  let (lb, ub) = A.bounds xs
+      (!ng, _) = bisect (pred lb, succ ub) (\i -> xs A.! i > x)
   ng
 
 -- }}}
@@ -403,13 +407,100 @@ bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
 
 -- }}}
 
+--- {{{ UnionFind
+
+{-- IO UnionFind --}
+
+-- UnionFind data type
+data UnionFind a v = UnionFind
+  { parentUF :: a v v, -- Parent array
+    sizeUF   :: IOUArray v Int, -- Size array
+    edgesUF  :: IOUArray v Int, -- Edge count array
+    repUF    :: v -- Representative element (initial parent value)
+  }
+
+-- Create a new UnionFind structure
+newUF :: (MArray a v IO, Ix v) => (v, v) -> v -> IO (UnionFind a v)
+newUF (l, u) rep = do
+  parent <- newArray (l, u) rep
+  size <- newArray (l, u) 1
+  edges <- newArray (l, u) 0
+  return $ UnionFind parent size edges rep
+
+-- Find the root of a vertex with path compression
+rootUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> IO v
+rootUF uf x = do
+  let parent = parentUF uf
+  p <- readArray parent x
+  if p == repUF uf
+    then return x
+    else do
+      p' <- rootUF uf p
+      writeArray parent x p' -- Path compression
+      return p'
+
+-- Unite two sets
+unite :: (MArray a v IO, Ix v) => UnionFind a v -> v -> v -> IO ()
+unite uf x y = do
+  let parent = parentUF uf
+      size = sizeUF uf
+      edges = edgesUF uf
+
+  x' <- rootUF uf x
+  y' <- rootUF uf y
+
+  when (x' == y') $ do
+    edgesX <- readArray edges x'
+    writeArray edges x' (edgesX + 1)
+
+  when (x' /= y') $ do
+    sizeX <- readArray size x'
+    sizeY <- readArray size y'
+    edgesX <- readArray edges x'
+    edgesY <- readArray edges y'
+
+    if sizeX > sizeY
+      then do
+        writeArray parent y' x'
+        writeArray size x' (sizeX + sizeY)
+        writeArray edges x' (edgesX + edgesY + 1)
+      else do
+        writeArray parent x' y'
+        writeArray size y' (sizeX + sizeY)
+        writeArray edges y' (edgesX + edgesY + 1)
+
+-- Check if two vertices are connected
+isConnectedUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> v -> IO Bool
+isConnectedUF uf x y = (==) <$> rootUF uf x <*> rootUF uf y
+
+getSizeUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> IO Int
+getSizeUF uf@UnionFind {sizeUF} x = do
+  y <- rootUF uf x
+  readArray sizeUF y
+
+getEdgeSizeUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> IO Int
+getEdgeSizeUF uf@UnionFind {edgesUF} x = do
+  y <- rootUF uf x
+  readArray edgesUF y
+
+getParentsUF :: (A.IArray ia v, MArray a v m, Ix v) => UnionFind a v -> m (ia v v)
+getParentsUF UnionFind {parentUF} = freeze parentUF
+
+getSizesUF :: (MArray a v IO, Ix v) => UnionFind a v -> IO (UArray v Int)
+getSizesUF UnionFind {sizeUF} = freeze sizeUF
+
+getEdgeSizesUF :: (MArray a v IO, Ix v) => UnionFind a v -> IO (UArray v Int)
+getEdgeSizesUF UnionFind {edgesUF} = freeze edgesUF
+
+-- }}}
+
 --- {{{ DP
 
 -- 畳み込みDP
 -- 時間的遷移時に、状態空間が前の状態を引き継ぐ (accum)
 -- ex) accumDP @UArray f max minBound (0, wx) [(0, 0)] wvs
 accumDP ::
-  ( IArray a e,
+  ( A.IArray a e,
     Ix v,
     Eq e,
     Show e,
@@ -425,20 +516,20 @@ accumDP ::
   t x -> -- 入力 (時間遷移)
   a v e -- Array or UArray
 accumDP f combine initial (l, u) v0s xs =
-  let dp = accumArray combine initial (l, u) v0s
+  let dp = A.accumArray combine initial (l, u) v0s
    in foldl' transition dp xs
   where
     transition dp x =
-      accum combine dp $
-        concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
+      A.accum combine dp $
+        concatMap (filter (inRange (A.bounds dp) . fst) . (`f` x)) (A.assocs dp)
       where
-        !_ = dbg ("dp", [(v, acc) | (v, acc) <- assocs dp, acc /= initial])
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- A.assocs dp, acc /= initial])
 
 -- 畳み込みDP
 -- 時間的遷移時に、状態空間は前の状態を引き継がず都度リセットされる (accumArray)
 -- ex) accumArrayDP @UArray f max minBound (0, wx) [(0, 0)] wvs
 accumArrayDP ::
-  ( IArray a e,
+  ( A.IArray a e,
     Ix v,
     Eq e,
     Show e,
@@ -454,14 +545,14 @@ accumArrayDP ::
   t x -> -- 入力 (時間遷移)
   a v e -- Array or UArray
 accumArrayDP f combine initial (l, u) v0s xs =
-  let dp = accumArray combine initial (l, u) v0s
+  let dp = A.accumArray combine initial (l, u) v0s
    in foldl' transition dp xs
   where
     transition dp x =
-      accumArray combine initial (l, u) $
-        concatMap (filter (inRange (bounds dp) . fst) . (`f` x)) (assocs dp)
+      A.accumArray combine initial (l, u) $
+        concatMap (filter (inRange (A.bounds dp) . fst) . (`f` x)) (A.assocs dp)
       where
-        !_ = dbg ("dp", [(v, acc) | (v, acc) <- assocs dp, acc /= initial])
+        !_ = dbg ("dp", [(v, acc) | (v, acc) <- A.assocs dp, acc /= initial])
 
 -- }}}
 
@@ -469,7 +560,7 @@ accumArrayDP f combine initial (l, u) v0s xs =
 
 -- 上限 m までの素数をリストで返す
 primes :: Int -> [Int]
-primes m = 2 : [i * 2 + 1 | (i, True) <- assocs $ sieveUA m]
+primes m = 2 : [i * 2 + 1 | (i, True) <- A.assocs $ sieveUA m]
 
 -- 内部的なふるい関数（奇数のみを扱う最適化済み）
 sieveUA :: Int -> UArray Int Bool
