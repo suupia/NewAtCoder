@@ -9,6 +9,7 @@ import qualified Data.Array.IArray            as A
 import           Data.Array.IO
 import           Data.Array.ST
 import           Data.Array.Unboxed           (UArray)
+import           Data.Bits
 import           Data.Bool
 import qualified Data.ByteString.Builder      as BSB
 import qualified Data.ByteString.Char8        as BS
@@ -28,6 +29,9 @@ import           Data.List.Extra
 import           Data.Map.Strict              (Map)
 import qualified Data.Map.Strict              as Map
 import           Data.Maybe
+import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
+                                               (|>))
+import qualified Data.Sequence                as Seq
 import           Data.Set                     (Set)
 import qualified Data.Set                     as Set
 import qualified Data.Vector                  as V
@@ -123,7 +127,7 @@ printCharGrid grid = traverse_ putStrLn $ chunksOf w (A.elems grid)
 
 -- }}}
 
---- {{{ Grid
+-- {{{ Grid
 
 -- |
 -- GHC 9.4.5 環境向けに自作した配列要素更新関数。
@@ -212,7 +216,7 @@ rectRangeSum s (a, b) (c, d) = s A.! (c, d) - s A.! (a, d) - s A.! (c, b) + s A.
 
 -- }}}
 
---- {{{ Tuple
+-- {{{ Tuple
 
 instance (Num a) => Num (a, a) where
   (x1, x2) + (y1, y2) = (x1 + y1, x2 + y2)
@@ -267,70 +271,54 @@ bisectM (ng, ok) f
 
 lookupGE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupGE x xs = do
-  let (_, ub) = A.bounds xs
-      ok = boundGE x xs
-
-  if ok == succ ub
-    then Nothing
-    else Just (xs A.! ok)
+  idx <- boundGE x xs
+  return (xs A.! idx)
 
 lookupGT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupGT x xs = do
-  let (_, ub) = A.bounds xs
-      i = boundGT x xs
-
-  if i == succ ub
-    then Nothing
-    else Just (xs A.! i)
+  idx <- boundGT x xs
+  return (xs A.! idx)
 
 lookupLT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupLT x xs = do
-  let (lb, _) = A.bounds xs
-      i = boundLT x xs
-
-  if i == pred lb
-    then Nothing
-    else Just (xs A.! i)
+  idx <- boundLT x xs
+  return (xs A.! idx)
 
 lookupLE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe e
 lookupLE x xs = do
-  let (lb, _) = A.bounds xs
-      i = boundLE x xs
+  idx <- boundLE x xs
+  return (xs A.! idx)
 
-  if i == pred lb
-    then Nothing
-    else Just (xs A.! i)
-
-boundGE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
-boundGE x xs = do
+boundGE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe i
+boundGE x xs =
   let (lb, ub) = A.bounds xs
       (_, !ok) = bisect (pred lb, succ ub) (\i -> xs A.! i >= x)
-  ok
+   in if ok > ub then Nothing else Just ok
 
-boundGT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
-boundGT x xs = do
+boundGT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe i
+boundGT x xs =
   let (lb, ub) = A.bounds xs
       (_, !ok) = bisect (pred lb, succ ub) (\i -> xs A.! i > x)
-  ok
+   in if ok > ub then Nothing else Just ok
 
-boundLT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
-boundLT x xs = do
+boundLT :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe i
+boundLT x xs =
   let (lb, ub) = A.bounds xs
       (!ng, _) = bisect (pred lb, succ ub) (\i -> xs A.! i >= x)
-  ng
+   in if ng < lb then Nothing else Just ng
 
-boundLE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> i
-boundLE x xs = do
+boundLE :: (A.IArray a e, Ix i, Integral i, Ord e) => e -> a i e -> Maybe i
+boundLE x xs =
   let (lb, ub) = A.bounds xs
       (!ng, _) = bisect (pred lb, succ ub) (\i -> xs A.! i > x)
-  ng
+   in if ng < lb then Nothing else Just ng
 
 -- }}}
 
 -- {{{ Shakutori
 
--- Code borrowed from 4tsuzuru on Zenn: "Haskellでしゃくとり法を攻略する"
--- https://zenn.dev/osushi0x/articles/e5bd9fe60abee4
+-- | Code borrowed from 4tsuzuru on Zenn: "Haskellでしゃくとり法を攻略する"
+-- | https://zenn.dev/osushi0x/articles/e5bd9fe60abee4
 shakutori ::
   (a -> b -> Bool) -> -- 条件 p
   (b -> a -> b) -> -- 右端を伸ばす演算 op
@@ -353,7 +341,7 @@ shakutori p op invOp identity as = go as as 0 identity
 
 -- }}}
 
---- {{{ BFS
+-- {{{ BFS
 
 -- | Breadth First Search
 -- | O(V + E)
@@ -405,9 +393,9 @@ bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
 
           aux queue dist
 
--- }}}
+--- }}}
 
---- {{{ UnionFind
+-- {{{ UnionFind
 
 {-- IO UnionFind --}
 
@@ -494,7 +482,7 @@ getEdgeSizesUF UnionFind {edgesUF} = freeze edgesUF
 
 -- }}}
 
---- {{{ DP
+-- {{{ DP
 
 -- 畳み込みDP
 -- 時間的遷移時に、状態空間が前の状態を引き継ぐ (accum)
@@ -556,7 +544,7 @@ accumArrayDP f combine initial (l, u) v0s xs =
 
 -- }}}
 
---- {{{ Primes
+-- {{{ Number
 
 -- 上限 m までの素数をリストで返す
 primes :: Int -> [Int]
@@ -581,9 +569,24 @@ sieveUA top = runSTUArray $ do
         writeArray sieve j False
   return sieve
 
+-- | Convert a number into its digits in a given base (most significant digit first)
+digitsInBase :: Int -> Int -> [Int]
+digitsInBase _ 0 = [0]
+digitsInBase base n = go n []
+  where
+    b = base
+    go 0 acc = acc
+    go x acc =
+      let (q, r) = x `quotRem` b
+       in go q (r : acc)
+
+-- | Convert a list of digits in a given base (most significant digit first) into a number
+fromDigitsInBase :: (Foldable t, Num a) => a -> t a -> a
+fromDigitsInBase n = foldl' (\acc b -> acc * n + b) 0
+
 -- }}}
 
---- {{{ Buffer
+-- {{{ Buffer
 --
 {-- Data.Buffer --}
 
@@ -641,13 +644,54 @@ pushBackBuf x Buffer {bufferVars, internalBuffer, internalBufferSize} = do
 
 -- }}}
 
+-- {{{ Seq
+
+pushFrontSeq :: a -> Seq a -> Seq a
+pushFrontSeq x xs = x <| xs
+{-# INLINE pushFrontSeq #-}
+
+pushBackSeq :: Seq a -> a -> Seq a
+pushBackSeq xs x = xs |> x
+{-# INLINE pushBackSeq #-}
+
+viewFrontSeq :: Seq a -> Maybe a
+viewFrontSeq Empty     = Nothing
+viewFrontSeq (x :<| _) = Just x
+{-# INLINE viewFrontSeq #-}
+
+viewBackSeq :: Seq a -> Maybe a
+viewBackSeq Empty     = Nothing
+viewBackSeq (_ :|> x) = Just x
+{-# INLINE viewBackSeq #-}
+
+popFrontSeq :: Seq a -> Maybe (a, Seq a)
+popFrontSeq Empty      = Nothing
+popFrontSeq (x :<| xs) = Just (x, xs)
+{-# INLINE popFrontSeq #-}
+
+popBackSeq :: Seq b -> Maybe (Seq b, b)
+popBackSeq Empty      = Nothing
+popBackSeq (xs :|> x) = Just (xs, x)
+{-# INLINE popBackSeq #-}
+
+headSeq :: Seq p -> p
+headSeq xs = case viewFrontSeq xs of
+  Just x  -> x
+  Nothing -> error "empty sequence"
+{-# INLINE headSeq #-}
+
+lastSeq :: Seq p -> p
+lastSeq xs = case viewBackSeq xs of
+  Just x  -> x
+  Nothing -> error "empty sequence"
+{-# INLINE lastSeq #-}
+
+-- }}}
+
 -- {{{ Debug
 
-#ifndef ATCODER
-dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
-#else
-dbg :: Show a => a -> (); dbg = const ()
-#endif
+dbg :: (Show a) => a -> ()
+dbg !x = let !_ = traceShow x () in ()
 
 -- }}}
 
