@@ -2,6 +2,7 @@
 
 import           Control.Exception            (assert)
 import           Control.Monad
+import           Control.Monad.Extra
 import           Control.Monad.Primitive
 import           Control.Monad.ST
 import           Control.Monad.State
@@ -582,7 +583,7 @@ digitsInBase base n = go n []
 
 -- | Convert a list of digits in a given base (most significant digit first) into a number
 fromDigitsInBase :: (Foldable t, Num a) => a -> t a -> a
-fromDigitsInBase n = foldl' (\acc b -> acc * n + b) 0
+fromDigitsInBase base = foldl' (\acc i -> acc * base + i) 0
 
 -- }}}
 
