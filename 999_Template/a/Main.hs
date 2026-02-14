@@ -730,8 +730,11 @@ lastSeq xs = case viewBackSeq xs of
 
 -- {{{ Debug
 
-dbg :: (Show a) => a -> ()
-dbg !x = let !_ = traceShow x () in ()
+#ifndef ATCODER
+dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
+#else
+dbg :: Show a => a -> (); dbg = const ()
+#endif
 
 -- }}}
 
