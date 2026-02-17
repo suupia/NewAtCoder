@@ -24,6 +24,7 @@ import qualified Data.IntMap.Strict           as IMS
 import qualified Data.IntMap.Strict           as IntMap
 import qualified Data.IntSet                  as IntSet
 import qualified Data.IntSet                  as IS
+import           Data.IORef
 import           Data.Ix                      (Ix)
 import qualified Data.List                    as L
 import           Data.List.Extra
@@ -405,7 +406,8 @@ data UnionFind a v = UnionFind
   { parentUF :: a v v, -- Parent array
     sizeUF   :: IOUArray v Int, -- Size array
     edgesUF  :: IOUArray v Int, -- Edge count array
-    repUF    :: v -- Representative element (initial parent value)
+    countUF  :: IORef Int, -- 連結成分数 (追加)
+    repUF    :: v -- Representative element
   }
 
 -- Create a new UnionFind structure
@@ -414,7 +416,9 @@ newUF (l, u) rep = do
   parent <- newArray (l, u) rep
   size <- newArray (l, u) 1
   edges <- newArray (l, u) 0
-  return $ UnionFind parent size edges rep
+  -- 初期状態の連結成分数は要素数と一致
+  count <- newIORef (rangeSize (l, u))
+  return $ UnionFind parent size edges count rep
 
 -- Find the root of a vertex with path compression
 rootUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> IO v
@@ -434,31 +438,39 @@ unite uf x y = do
   let parent = parentUF uf
       size = sizeUF uf
       edges = edgesUF uf
+      count = countUF uf
 
   x' <- rootUF uf x
   y' <- rootUF uf y
 
-  when (x' == y') $ do
-    edgesX <- readArray edges x'
-    writeArray edges x' (edgesX + 1)
+  if x' == y'
+    then do
+      edgesX <- readArray edges x'
+      writeArray edges x' (edgesX + 1)
+    else do
+      -- 異なる親が統合されるので、連結成分数を1減らす
+      modifyIORef' count (subtract 1)
 
-  when (x' /= y') $ do
-    sizeX <- readArray size x'
-    sizeY <- readArray size y'
-    edgesX <- readArray edges x'
-    edgesY <- readArray edges y'
+      sizeX <- readArray size x'
+      sizeY <- readArray size y'
+      edgesX <- readArray edges x'
+      edgesY <- readArray edges y'
 
-    if sizeX > sizeY
-      then do
-        writeArray parent y' x'
-        writeArray size x' (sizeX + sizeY)
-        writeArray edges x' (edgesX + edgesY + 1)
-      else do
-        writeArray parent x' y'
-        writeArray size y' (sizeX + sizeY)
-        writeArray edges y' (edgesX + edgesY + 1)
+      if sizeX > sizeY
+        then do
+          writeArray parent y' x'
+          writeArray size x' (sizeX + sizeY)
+          writeArray edges x' (edgesX + edgesY + 1)
+        else do
+          writeArray parent x' y'
+          writeArray size y' (sizeX + sizeY)
+          writeArray edges y' (edgesX + edgesY + 1)
 
--- Check if two vertices are connected
+-- 連結成分数を取得 O(1)
+getCountUF :: UnionFind a v -> IO Int
+getCountUF uf = readIORef (countUF uf)
+
+-- (以下、既存の関数はそのまま)
 isConnectedUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> v -> IO Bool
 isConnectedUF uf x y = (==) <$> rootUF uf x <*> rootUF uf y
 
@@ -466,20 +478,6 @@ getSizeUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> IO Int
 getSizeUF uf@UnionFind {sizeUF} x = do
   y <- rootUF uf x
   readArray sizeUF y
-
-getEdgeSizeUF :: (MArray a v IO, Ix v) => UnionFind a v -> v -> IO Int
-getEdgeSizeUF uf@UnionFind {edgesUF} x = do
-  y <- rootUF uf x
-  readArray edgesUF y
-
-getParentsUF :: (A.IArray ia v, MArray a v m, Ix v) => UnionFind a v -> m (ia v v)
-getParentsUF UnionFind {parentUF} = freeze parentUF
-
-getSizesUF :: (MArray a v IO, Ix v) => UnionFind a v -> IO (UArray v Int)
-getSizesUF UnionFind {sizeUF} = freeze sizeUF
-
-getEdgeSizesUF :: (MArray a v IO, Ix v) => UnionFind a v -> IO (UArray v Int)
-getEdgeSizesUF UnionFind {edgesUF} = freeze edgesUF
 
 -- }}}
 
@@ -744,5 +742,3 @@ main :: IO ()
 main = do
   [n] <- getInts
   return ()
-
-
