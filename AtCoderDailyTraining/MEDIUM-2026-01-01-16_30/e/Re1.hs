@@ -1,4 +1,4 @@
-{-# LANGUAGE CPP #-}
+
 
 import           Control.Exception            (assert)
 import           Control.Monad
