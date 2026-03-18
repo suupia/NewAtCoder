@@ -31,6 +31,7 @@ import           Data.List.Extra
 import           Data.Map.Strict              (Map)
 import qualified Data.Map.Strict              as Map
 import           Data.Maybe
+import           Data.Ratio                   (denominator, numerator)
 import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
                                                (|>))
 import qualified Data.Sequence                as Seq
@@ -726,55 +727,67 @@ lastSeq xs = case viewBackSeq xs of
 
 -- }}}
 
+-- {{{ MadInt
+
+-- | mod m の演算を自動で行う型
+newtype ModInt = ModInt {getModInt :: Int}
+  deriving (Eq, Ord, Show)
+
+modVal :: Int
+modVal = 998244353
+
+instance Num ModInt where
+  (ModInt a) + (ModInt b) = ModInt $ (a + b) `mod` modVal
+  (ModInt a) * (ModInt b) = ModInt $ (a * b) `mod` modVal
+  (ModInt a) - (ModInt b) = ModInt $ (a - b + modVal) `mod` modVal
+  fromInteger n = ModInt $ fromIntegral (n `mod` fromIntegral modVal)
+
+  -- 以下の3つは通常 ModInt では使わないため minimal 実装
+  abs = id
+  signum _ = 1
+
+instance Fractional ModInt where
+  -- 割り算 a / b は a * (b の逆元) として計算
+  (ModInt a) / (ModInt b) = ModInt a * invMod (ModInt b)
+  fromRational r = fromInteger (numerator r) / fromInteger (denominator r)
+
+-- フェルマーの小定理に基づく逆元計算 (modVal が素数の場合)
+-- a^(modVal-2) mod modVal
+invMod :: ModInt -> ModInt
+invMod (ModInt a) = powMod a (modVal - 2)
+
+powMod :: Int -> Int -> ModInt
+powMod _ 0 = ModInt 1
+powMod a n
+  | even n = let res = powMod a (n `div` 2) in res * res
+  | otherwise = ModInt a * powMod a (n - 1)
+
+-- }}}
+
 -- {{{ Debug
 
-dbg :: (Show a) => a -> ()
-dbg !x = let !_ = traceShow x () in ()
+
+dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
+
+
+
 
 -- }}}
 
 ----------------------------------------------------------------------
 
-ten i = last $ take (i + 1) $ iterate (\x -> x * 10 `mod` m) 1
-
-g i = (9 * (ten (i - 1) `mod` m)) `mod` m
-
-s n = (((n `mod` m) * ((n + 1) `mod` m )) `div` 2) `mod` m
-
--- 修正版の s 関数
--- s n = let n' = n `mod` m
---           nPlus1 = (n + 1) `mod` m
---       in if even n 
---          then ((n `div` 2 `mod` m) * nPlus1) `mod` m
---          else (n' * ((n + 1) `div` 2 `mod` m)) `mod` m
-
-mAdd a b = (a + b) `mod` m
-
 main :: IO ()
 main = do
-  [n] <- getInts
-  let k = subtract 1 $ length $ show n
-      !_ = dbg ("k", k) 
-      r0 = foldl mAdd 0 [s (g i `mod` m) `mod` m | i <- [1 .. k]]
-      !_ = dbg ("g 1", g 1) 
-      !_ = dbg ("g 2", g 2) 
-      !_ = dbg ("g 3", g 3) 
-      r1 = s (((n `mod` m)  - (ten k `mod` m)  + 1) `mod` m)
-      !_ = dbg ("r0", r0, "r1", r1)
-      ans = (r0 + r1) `mod` m
-  print ans
+  [n, m] <- getInts
+  es <- fmap concat $ replicateM m $ do
+    [a, b] <- getInts
+    return [(a, b), (b, a)]
+  uf <- newUF (1, n) (-1 :: Int) :: IO (UnionFind IOUArray Int) -- ここの明示的な型宣言をしないとエラーになる。
+  forM_ es $ \(u, v) -> do
+     unite uf u v 
+  cnt <- getCountUF uf
+  let c0 = cnt == 1 
+      c1 = all (==2) $ A.elems $ length <$> A.accumArray @A.Array (flip (:)) [] (1, n) es
+  printYn $ c0 && c1
 
-m :: Int
-m = 7 
 
-addTest a b = (a + b) `mod` m == ((a `mod` m) + (b `mod` m)) `mod` m
-mulTest a b = (a * b) `mod` m == ((a `mod` m) * (b `mod` m)) `mod` m
-divTest a b = (a `div` b) `mod` m == ((a `mod` m) `div` (b `mod` m)) `mod` m
-
-test :: IO ()
-test = do
-  let a = 12 
-      b = 4 
-  print $ addTest a b -- True
-  print $ mulTest a b -- True
-  print $ divTest a b -- False

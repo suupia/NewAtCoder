@@ -1,51 +1,50 @@
 {-# LANGUAGE CPP #-}
 
-import Control.Exception (assert)
-import Control.Monad
-import Control.Monad.Extra
-import Control.Monad.Primitive
-import Control.Monad.ST
-import Control.Monad.State
-import Data.Array.IArray qualified as A
-import Data.Array.IO
-import Data.Array.ST
-import Data.Array.Unboxed (UArray)
-import Data.Bits
-import Data.Bool
-import Data.ByteString.Builder qualified as BSB
-import Data.ByteString.Char8 qualified as BS
-import Data.ByteString.Lazy.Char8 qualified as BSL
-import Data.Char
-import Data.Foldable
-import Data.HashMap.Strict (HashMap)
-import Data.HashMap.Strict qualified as HashMap
-import Data.IORef
-import Data.IntMap qualified as IM
-import Data.IntMap.Strict qualified as IMS
-import Data.IntMap.Strict qualified as IntMap
-import Data.IntSet qualified as IS
-import Data.IntSet qualified as IntSet
-import Data.Ix (Ix)
-import Data.List qualified as L
-import Data.List.Extra
-import Data.Map.Strict (Map)
-import Data.Map.Strict qualified as Map
-import Data.Maybe
-import Data.Sequence
-  ( Seq (Empty, (:<|), (:|>)),
-    (<|),
-    (|>),
-  )
-import Data.Sequence qualified as Seq
-import Data.Set (Set)
-import Data.Set qualified as Set
-import Data.Vector qualified as V
-import Data.Vector.Algorithms.Intro qualified as VAIT
-import Data.Vector.Generic qualified as VG
-import Data.Vector.Unboxed qualified as VU
-import Data.Vector.Unboxed.Mutable qualified as VUM
-import Data.Word
-import Debug.Trace (traceShow)
+import           Control.Exception            (assert)
+import           Control.Monad
+import           Control.Monad.Extra
+import           Control.Monad.Primitive
+import           Control.Monad.ST
+import           Control.Monad.State
+import qualified Data.Array.IArray            as A
+import           Data.Array.IO
+import           Data.Array.ST
+import           Data.Array.Unboxed           (UArray)
+import           Data.Bits
+import           Data.Bool
+import qualified Data.ByteString.Builder      as BSB
+import qualified Data.ByteString.Char8        as BS
+import qualified Data.ByteString.Lazy.Char8   as BSL
+import           Data.Char
+import           Data.Foldable
+import           Data.HashMap.Strict          (HashMap)
+import qualified Data.HashMap.Strict          as HashMap
+import qualified Data.IntMap                  as IM
+import qualified Data.IntMap.Strict           as IMS
+import qualified Data.IntMap.Strict           as IntMap
+import qualified Data.IntSet                  as IntSet
+import qualified Data.IntSet                  as IS
+import           Data.IORef
+import           Data.Ix                      (Ix)
+import qualified Data.List                    as L
+import           Data.List.Extra
+import           Data.Map.Strict              (Map)
+import qualified Data.Map.Strict              as Map
+import           Data.Maybe
+import           Data.Ratio                   (denominator, numerator)
+import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
+                                               (|>))
+import qualified Data.Sequence                as Seq
+import           Data.Set                     (Set)
+import qualified Data.Set                     as Set
+import qualified Data.Vector                  as V
+import qualified Data.Vector.Algorithms.Intro as VAIT
+import qualified Data.Vector.Generic          as VG
+import qualified Data.Vector.Unboxed          as VU
+import qualified Data.Vector.Unboxed.Mutable  as VUM
+import           Data.Word
+import           Debug.Trace                  (traceShow)
+import           System.IO                    (hFlush, stdout)
 
 -- {{{ IO
 
@@ -407,10 +406,10 @@ bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
 -- UnionFind data type
 data UnionFind a v = UnionFind
   { parentUF :: a v v, -- Parent array
-    sizeUF :: IOUArray v Int, -- Size array
-    edgesUF :: IOUArray v Int, -- Edge count array
-    countUF :: IORef Int, -- 連結成分数 (追加)
-    repUF :: v -- Representative element
+    sizeUF   :: IOUArray v Int, -- Size array
+    edgesUF  :: IOUArray v Int, -- Edge count array
+    countUF  :: IORef Int, -- 連結成分数 (追加)
+    repUF    :: v -- Representative element
   }
 
 -- Create a new UnionFind structure
@@ -594,8 +593,8 @@ fromDigitsInBase base = foldl' (\acc i -> acc * base + i) 0
 
 -- from https://github.com/cojna/iota/blob/master/src/Data/Buffer.hs
 data Buffer s a = Buffer
-  { bufferVars :: !(VUM.MVector s Int),
-    internalBuffer :: !(VUM.MVector s a),
+  { bufferVars         :: !(VUM.MVector s Int),
+    internalBuffer     :: !(VUM.MVector s a),
     internalBufferSize :: !Int
   }
 
@@ -696,36 +695,73 @@ pushBackSeq xs x = xs |> x
 {-# INLINE pushBackSeq #-}
 
 viewFrontSeq :: Seq a -> Maybe a
-viewFrontSeq Empty = Nothing
+viewFrontSeq Empty     = Nothing
 viewFrontSeq (x :<| _) = Just x
 {-# INLINE viewFrontSeq #-}
 
 viewBackSeq :: Seq a -> Maybe a
-viewBackSeq Empty = Nothing
+viewBackSeq Empty     = Nothing
 viewBackSeq (_ :|> x) = Just x
 {-# INLINE viewBackSeq #-}
 
 popFrontSeq :: Seq a -> Maybe (a, Seq a)
-popFrontSeq Empty = Nothing
+popFrontSeq Empty      = Nothing
 popFrontSeq (x :<| xs) = Just (x, xs)
 {-# INLINE popFrontSeq #-}
 
 popBackSeq :: Seq b -> Maybe (Seq b, b)
-popBackSeq Empty = Nothing
+popBackSeq Empty      = Nothing
 popBackSeq (xs :|> x) = Just (xs, x)
 {-# INLINE popBackSeq #-}
 
 headSeq :: Seq p -> p
 headSeq xs = case viewFrontSeq xs of
-  Just x -> x
+  Just x  -> x
   Nothing -> error "empty sequence"
 {-# INLINE headSeq #-}
 
 lastSeq :: Seq p -> p
 lastSeq xs = case viewBackSeq xs of
-  Just x -> x
+  Just x  -> x
   Nothing -> error "empty sequence"
 {-# INLINE lastSeq #-}
+
+-- }}}
+
+-- {{{ MadInt
+
+-- | mod m の演算を自動で行う型
+newtype ModInt = ModInt {getModInt :: Int}
+  deriving (Eq, Ord, Show)
+
+modVal :: Int
+modVal = 998244353
+
+instance Num ModInt where
+  (ModInt a) + (ModInt b) = ModInt $ (a + b) `mod` modVal
+  (ModInt a) * (ModInt b) = ModInt $ (a * b) `mod` modVal
+  (ModInt a) - (ModInt b) = ModInt $ (a - b + modVal) `mod` modVal
+  fromInteger n = ModInt $ fromIntegral (n `mod` fromIntegral modVal)
+
+  -- 以下の3つは通常 ModInt では使わないため minimal 実装
+  abs = id
+  signum _ = 1
+
+instance Fractional ModInt where
+  -- 割り算 a / b は a * (b の逆元) として計算
+  (ModInt a) / (ModInt b) = ModInt a * invMod (ModInt b)
+  fromRational r = fromInteger (numerator r) / fromInteger (denominator r)
+
+-- フェルマーの小定理に基づく逆元計算 (modVal が素数の場合)
+-- a^(modVal-2) mod modVal
+invMod :: ModInt -> ModInt
+invMod (ModInt a) = powMod a (modVal - 2)
+
+powMod :: Int -> Int -> ModInt
+powMod _ 0 = ModInt 1
+powMod a n
+  | even n = let res = powMod a (n `div` 2) in res * res
+  | otherwise = ModInt a * powMod a (n - 1)
 
 -- }}}
 
@@ -738,22 +774,18 @@ dbg !x = let !_ = traceShow x () in ()
 
 ----------------------------------------------------------------------
 
-
+f s info@(dc, dl, x : xs) q = case q of
+  [1, _] -> return info
+  [2] -> return (dc + 1, dl + x, xs)
+  [3, k] -> do
+    print (s VU.! (k + dc - 1) - dl)
+    return info
+  _ -> error "invalid"
 
 main :: IO ()
 main = do
   [qn] <- getInts
   qs <- replicateM qn getInts
-  let ss = map (!!1) $ filter ((== 1) . head ) qs
-      s = VU.fromList $ scanl (+) 0 ss 
-      f ([], dl, d, res) q = error "invalid"  
-      f (x:xs, dl, d, res) q = case q of
-            [1, l] ->  (x:xs, dl, d, res)
-            [2] -> (xs, dl+1, d + x, res) 
-            [3, k] -> (x:xs, dl, d, (s VU.! (k + dl - 1) - d) : res) 
-            _ -> error "invalid"
-      (_, _, _, ans) = foldl f (ss, 0, 0, []) qs
-  mapM_ print $ reverse ans
-
-
-
+  let xs = map (!! 1) $ filter (\q -> head q == 1) qs
+      s = VU.scanl (+) 0 $ VU.fromList xs
+  foldM_ (f s) (0,0,xs) qs
