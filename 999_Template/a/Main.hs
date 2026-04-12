@@ -31,6 +31,7 @@ import           Data.List.Extra
 import           Data.Map.Strict              (Map)
 import qualified Data.Map.Strict              as Map
 import           Data.Maybe
+import           Data.Ratio                   (denominator, numerator)
 import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
                                                (|>))
 import qualified Data.Sequence                as Seq
@@ -46,6 +47,9 @@ import           Debug.Trace                  (traceShow)
 
 -- {{{ IO
 
+getInt :: IO Int
+getInt = head . map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
+
 getInts :: IO [Int]
 getInts = map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
 
@@ -56,6 +60,12 @@ getTuple :: IO (Int, Int)
 getTuple = do
   [a, b] <- getInts
   return (a, b)
+
+getEdges :: Int -> IO [(Int, Int)]
+getEdges m = do
+  fmap concat $ replicateM m $ do
+    [a, b] <- getInts
+    return [(a, b), (b, a)]
 
 printList :: (Show a) => [a] -> IO ()
 printList = putStrLn . unwords . map show
@@ -723,6 +733,73 @@ lastSeq xs = case viewBackSeq xs of
   Just x  -> x
   Nothing -> error "empty sequence"
 {-# INLINE lastSeq #-}
+
+-- }}}
+
+-- {{{ ModInt
+
+-- | mod m の演算を自動で行う型
+newtype ModInt = ModInt {getModInt :: Int}
+  deriving (Eq, Ord, Show)
+
+modVal :: Int
+modVal = 998244353
+
+instance Num ModInt where
+  (ModInt a) + (ModInt b) = ModInt $ (a + b) `mod` modVal
+  (ModInt a) * (ModInt b) = ModInt $ (a * b) `mod` modVal
+  (ModInt a) - (ModInt b) = ModInt $ (a - b + modVal) `mod` modVal
+  fromInteger n = ModInt $ fromIntegral (n `mod` fromIntegral modVal)
+
+  -- 以下の3つは通常 ModInt では使わないため minimal 実装
+  abs = id
+  signum _ = 1
+
+instance Fractional ModInt where
+  -- 割り算 a / b は a * (b の逆元) として計算
+  (ModInt a) / (ModInt b) = ModInt a * invMod (ModInt b)
+  fromRational r = fromInteger (numerator r) / fromInteger (denominator r)
+
+-- フェルマーの小定理に基づく逆元計算 (modVal が素数の場合)
+-- a^(modVal-2) mod modVal
+invMod :: ModInt -> ModInt
+invMod (ModInt a) = powMod a (modVal - 2)
+
+powMod :: Int -> Int -> ModInt
+powMod _ 0 = ModInt 1
+powMod a n
+  | even n = let res = powMod a (n `div` 2) in res * res
+  | otherwise = ModInt a * powMod a (n - 1)
+
+-- }}}
+
+-- {{{ Combination
+
+-- | 階乗と階乗の逆元を保持するテーブル
+data CombiTable = CombiTable
+  { fact :: VU.Vector Int
+  , inv :: VU.Vector Int
+  }
+
+-- | テーブルの構築 O(N)
+newCombiTable :: Int -> CombiTable
+newCombiTable n = 
+  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1..n])
+      -- フェルマーの小定理で (n!) の逆元を求める
+      lastInv = getModInt $ invMod (ModInt (VU.last f))
+      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1..n])
+  in CombiTable f ifact
+
+-- | 組み合わせ nCr の計算 O(1)
+nCr :: CombiTable -> Int -> Int -> Int
+nCr table n r
+  | r < 0 || r > n = 0
+  | otherwise = 
+      let factN = fact table VU.! n
+          invactR = inv table VU.! r
+          invactNR = inv table VU.! (n - r)
+      in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
+
 
 -- }}}
 

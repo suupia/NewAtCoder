@@ -730,11 +730,11 @@ lastSeq xs = case viewBackSeq xs of
 
 -- {{{ Debug
 
-#ifndef ATCODER
+
 dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
-#else
-dbg :: Show a => a -> (); dbg = const ()
-#endif
+
+
+
 
 -- }}}
 
@@ -743,4 +743,22 @@ dbg :: Show a => a -> (); dbg = const ()
 main :: IO ()
 main = do
   [n] <- getInts
-  return ()
+  mps <- fmap V.fromList $ replicateM n $ do
+      xs <- getInts
+      let k = head xs
+          as = tail xs
+          mp = IM.fromListWith (+) $ map (,1 :: Int) as
+      return (k, mp)
+  let f i j = fromIntegral ch / fromIntegral (ki * kj)
+        where
+          (ki, mpi) = mps V.! i
+          (kj, mpj) = mps V.! j
+          mx = bool mpj mpi (ki < kj)
+          my = bool mpi mpj (ki < kj)
+          ch = sum [ c * fromMaybe 0 (IM.lookup a my) | (a, c) <- IM.toList mx]
+  let ans = maximum [ f i j | i <- [0..n-1], j <- [i+1..n-1]]
+  print ans
+
+
+
+
