@@ -736,7 +736,7 @@ lastSeq xs = case viewBackSeq xs of
 
 -- }}}
 
--- {{{ MadInt
+-- {{{ ModInt
 
 -- | mod m の演算を自動で行う型
 newtype ModInt = ModInt {getModInt :: Int}
@@ -773,13 +773,42 @@ powMod a n
 
 -- }}}
 
+-- {{{ Combination
+
+-- | 階乗と階乗の逆元を保持するテーブル
+data CombiTable = CombiTable
+  { fact :: VU.Vector Int
+  , inv :: VU.Vector Int
+  }
+
+-- | テーブルの構築 O(N)
+newCombiTable :: Int -> CombiTable
+newCombiTable n = 
+  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1..n])
+      -- フェルマーの小定理で (n!) の逆元を求める
+      lastInv = getModInt $ invMod (ModInt (VU.last f))
+      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1..n])
+  in CombiTable f ifact
+
+-- | 組み合わせ nCr の計算 O(1)
+nCr :: CombiTable -> Int -> Int -> Int
+nCr table n r
+  | r < 0 || r > n = 0
+  | otherwise = 
+      let factN = fact table VU.! n
+          invactR = inv table VU.! r
+          invactNR = inv table VU.! (n - r)
+      in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
+
+-- }}}
+
 -- {{{ Debug
 
-
+#ifndef ATCODER
 dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
-
-
-
+#else
+dbg :: Show a => a -> (); dbg = const ()
+#endif
 
 -- }}}
 
@@ -789,7 +818,3 @@ main :: IO ()
 main = do
   [n] <- getInts
   return ()
-
-
-
-

@@ -800,7 +800,6 @@ nCr table n r
           invactNR = inv table VU.! (n - r)
       in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
 
-
 -- }}}
 
 -- {{{ Debug
