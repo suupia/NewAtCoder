@@ -777,28 +777,28 @@ powMod a n
 
 -- | 階乗と階乗の逆元を保持するテーブル
 data CombiTable = CombiTable
-  { fact :: VU.Vector Int
-  , inv :: VU.Vector Int
+  { fact :: VU.Vector Int,
+    inv  :: VU.Vector Int
   }
 
 -- | テーブルの構築 O(N)
 newCombiTable :: Int -> CombiTable
-newCombiTable n = 
-  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1..n])
+newCombiTable n =
+  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1 .. n])
       -- フェルマーの小定理で (n!) の逆元を求める
       lastInv = getModInt $ invMod (ModInt (VU.last f))
-      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1..n])
-  in CombiTable f ifact
+      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1 .. n])
+   in CombiTable f ifact
 
 -- | 組み合わせ nCr の計算 O(1)
 nCr :: CombiTable -> Int -> Int -> Int
 nCr table n r
   | r < 0 || r > n = 0
-  | otherwise = 
+  | otherwise =
       let factN = fact table VU.! n
           invactR = inv table VU.! r
           invactNR = inv table VU.! (n - r)
-      in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
+       in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
 
 -- }}}
 
@@ -816,5 +816,28 @@ dbg :: Show a => a -> (); dbg = const ()
 
 main :: IO ()
 main = do
-  [n] <- getInts
-  return ()
+  [n, q] <- getInts
+  cps <- replicateM q getTuple
+  as <- VUM.replicate (n+1) (0 :: Int)
+  bs <- VUM.replicate (n+1) (0 :: Int)
+  forM_ cps $ \(c, p) -> do
+    cb <- VUM.read bs c 
+    -- change c below up to 0
+    VUM.write as cb 0
+    -- change p above to c
+    VUM.write as p c
+    -- change c down p
+    VUM.write bs c p
+  aRes <- VU.freeze as
+  bRes <- VU.freeze bs
+  let !_ = dbg ("as", aRes)
+      !_ = dbg ("bs", bRes)
+
+  let g i  
+        | above == 0 = 1
+        | otherwise = 1 + g above
+          where
+            above = aRes VU.! i
+  
+  let res = [ if bRes VU.! i /= 0 then 0 else g i | i <- [1..n]]
+  printList res
