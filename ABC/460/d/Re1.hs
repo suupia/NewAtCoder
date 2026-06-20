@@ -1,221 +1,322 @@
--- {{{ Pragmas
-{-# LANGUAGE DefaultSignatures #-}
 {-# LANGUAGE CPP #-}
--- }}}
 
--- {{{ Imports
-import Control.Applicative
-import Control.Exception
-import Control.Monad
-import Control.Monad.Primitive (PrimMonad, PrimState)
-import Data.Array.IArray
-import Data.Array.ST
-import Data.Array.Unboxed (UArray)
-import Data.Bits
-import Data.Bool
-import Data.ByteString.Char8 qualified as BS
-import Data.ByteString.Lazy.Char8 qualified as BSL
-import Data.Char
-import Data.Foldable
-import Data.Function
-import Data.HashMap.Strict qualified as HM
-import Data.HashSet qualified as HS
-import Data.Heap qualified as Heap
-import Data.IntMap.Strict qualified as IM
-import Data.IntSet qualified as IS
-import Data.List.Extra hiding ((!?))
-import Data.Map.Strict qualified as Map
-import Data.Maybe
-import Data.Sequence (Seq (Empty, (:<|), (:|>)), (<|), (|>))
-import Data.Sequence qualified as Seq
-import Data.Set qualified as Set
-import Data.Text qualified as Text
-import Data.Text.IO qualified as TIO
-import Data.Tuple
-import Data.Tuple.Extra (first3, fst3, second3, snd3, thd3, third3)
-import Data.Vector qualified as V
-import Data.Vector.Algorithms.Intro qualified as VAI
-import Data.Vector.Generic qualified as VG
-import Data.Vector.Unboxed qualified as VU
-import Data.Vector.Unboxed.Mutable qualified as VUM
-import Debug.Trace (traceShow)
--- }}}
+import           Control.Exception            (assert)
+import           Control.Monad
+import           Control.Monad.Extra
+import           Control.Monad.Primitive
+import           Control.Monad.ST
+import           Control.Monad.State
+import qualified Data.Array.IArray            as A
+import           Data.Array.IO
+import           Data.Array.ST
+import           Data.Array.Unboxed           (UArray)
+import           Data.Bits
+import           Data.Bool
+import qualified Data.ByteString.Builder      as BSB
+import qualified Data.ByteString.Char8        as BS
+import qualified Data.ByteString.Lazy.Char8   as BSL
+import           Data.Char
+import           Data.Foldable
+import           Data.HashMap.Strict          (HashMap)
+import qualified Data.HashMap.Strict          as HashMap
+import qualified Data.IntMap                  as IM
+import qualified Data.IntMap.Strict           as IMS
+import qualified Data.IntMap.Strict           as IntMap
+import qualified Data.IntSet                  as IntSet
+import qualified Data.IntSet                  as IS
+import           Data.IORef
+import           Data.Ix                      (Ix)
+import qualified Data.List                    as L
+import           Data.List.Extra
+import           Data.Map.Strict              (Map)
+import qualified Data.Map.Strict              as Map
+import           Data.Maybe
+import           Data.Ratio                   (denominator, numerator)
+import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
+                                               (|>))
+import qualified Data.Sequence                as Seq
+import           Data.Set                     (Set)
+import qualified Data.Set                     as Set
+import qualified Data.Vector                  as V
+import qualified Data.Vector.Algorithms.Intro as VAIT
+import qualified Data.Vector.Generic          as VG
+import qualified Data.Vector.Unboxed          as VU
+import qualified Data.Vector.Unboxed.Mutable  as VUM
+import           Data.Word
+import           Debug.Trace                  (traceShow)
+import qualified Data.Array.Base as A
 
 -- {{{ IO
 
-printTuple :: (Show a) => (a, a) -> IO ()
-printTuple (i, j) = printList [i, j]
+getInt :: IO Int
+getInt = head . map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
+
+getInts :: IO [Int]
+getInts = map (fst . fromJust . BS.readInt) . BS.words <$> BS.getLine
+
+getIntegers :: IO [Integer]
+getIntegers = map (fst . fromJust . BS.readInteger) . BS.words <$> BS.getLine
+
+getTuple :: IO (Int, Int)
+getTuple = do
+  [a, b] <- getInts
+  return (a, b)
+
+getEdges :: Int -> IO [(Int, Int)]
+getEdges m = do
+  fmap concat $ replicateM m $ do
+    [a, b] <- getInts
+    return [(a, b), (b, a)]
 
 printList :: (Show a) => [a] -> IO ()
 printList = putStrLn . unwords . map show
 
-getInt :: IO Int
-getInt = fst . fromJust . BS.readInt <$> BS.getLine
+printTuple :: (Show a) => (a, a) -> IO ()
+printTuple (i, j) = printList [i, j]
 
-getInteger :: IO Integer
-getInteger = fst . fromJust . BS.readInteger <$> BS.getLine
+yn :: Bool -> String
+yn = bool "No" "Yes"
 
-getInts :: IO [Int]
-getInts = unfoldr (BS.readInt . BS.dropWhile isSpace) <$> BS.getLine
+printYn :: Bool -> IO ()
+printYn = putStrLn . yn
 
-getIntegers :: IO [Integer]
-getIntegers = unfoldr (BS.readInteger . BS.dropWhile isSpace) <$> BS.getLine
+-- }}}
 
-getTuple :: IO (Int, Int)
-getTuple = auto
+-- {{{ IO Array
 
-getTuple3 :: IO (Int, Int, Int)
-getTuple3 = auto
+getArrLn :: (A.IArray a e) => (BS.ByteString -> Maybe (e, BS.ByteString)) -> IO (a Int e)
+getArrLn reader = do
+  bs <- BS.getLine
+  let parsed = L.unfoldr reader bs
+  let n = length parsed
+  return $ A.listArray (0, n - 1) parsed
 
-getWeightedEdge :: IO ((Int, Int), Int)
-getWeightedEdge = do
-  [u, v, w] <- getInts
-  return ((u, v), w)
+getIntArrLn :: (A.IArray a Int) => IO (a Int Int)
+getIntArrLn = getArrLn (BS.readInt . BS.dropWhile isSpace)
 
-getIntArray :: (Int, Int) -> IO (UArray Int Int)
-getIntArray b = listArray @UArray b <$> getInts
+getIntegerArrLn :: (A.IArray a Integer) => IO (a Int Integer)
+getIntegerArrLn = getArrLn (BS.readInteger . BS.dropWhile isSpace)
 
-getCharArray :: (Int, Int) -> IO (UArray Int Char)
-getCharArray b = listArray @UArray b <$> getLine
+printArrInLines :: (A.IArray a Int, Ix i) => a i Int -> IO ()
+printArrInLines = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty . A.elems
 
-getStringArray :: IO (UArray Int Char)
-getStringArray = do
-  s <- BS.getLine
-  return $ listArray @UArray (1, BS.length s) (BS.unpack s)
+printArrInSpc :: (A.IArray a Int, Ix i) => a i Int -> IO ()
+printArrInSpc = BSL.putStr . BSB.toLazyByteString . foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty . A.elems
 
-getCharGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Char)
-getCharGrid b@((s, _), (h, _)) = do
-  xs <- replicateM (h + 1 - s) BS.getLine
-  return (listArray @UArray b $ BS.unpack $ BS.concat xs)
+getVecULn :: Int -> IO (VU.Vector Int)
+getVecULn n = do VU.unfoldrN n (BS.readInt . BS.dropWhile (<= ' ')) <$> BS.getLine
+
+printVecInLines :: VU.Vector Int -> IO ()
+printVecInLines = BSL.putStr . BSB.toLazyByteString . VU.foldr (\x acc -> BSB.intDec x <> BSB.char7 '\n' <> acc) mempty
+
+printVecInSpc :: VU.Vector Int -> IO ()
+printVecInSpc = BSL.putStr . BSB.toLazyByteString . VU.foldr (\x acc -> BSB.intDec x <> BSB.char7 ' ' <> acc) mempty
 
 getIntGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Int)
 getIntGrid b@((s, _), (h, _)) = do
   xs <- replicateM (h + 1 - s) getInts
-  return (listArray @UArray b $ concat xs)
+  return (A.listArray b $ concat xs)
 
-printCharGrid :: (IArray a Char, Ix v) => a (v, Int) Char -> IO ()
-printCharGrid grid = traverse_ putStrLn $ chunksOf w (elems grid)
+-- 修正点: `\r` を防ぐために、許可する文字を厳密に絞る
+getCharGrid :: ((Int, Int), (Int, Int)) -> IO (UArray (Int, Int) Char)
+getCharGrid b@((s, _), (h, _)) = do
+  xs <- replicateM (h + 1 - s) (BS.filter (\c -> c == '.' || c == '#') <$> BS.getLine)
+  return (A.listArray @UArray b $ BS.unpack $ BS.concat xs)
+
+printIntGrid :: (Show e, A.IArray a e, Ix v) => a (v, Int) e -> IO ()
+printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (A.elems grid)
   where
-    ((_, w1), (_, w2)) = bounds grid
+    ((_, w1), (_, w2)) = A.bounds grid
     w = w2 + 1 - w1
 
-printIntGrid :: (Show e, IArray a e, Ix v) => a (v, Int) e -> IO ()
-printIntGrid grid = traverse_ (putStrLn . unwords . map show) $ chunksOf w (elems grid)
+printCharGrid :: (A.IArray a Char, Ix v) => a (v, Int) Char -> IO ()
+printCharGrid grid = traverse_ putStrLn $ chunksOf w (A.elems grid)
   where
-    ((_, w1), (_, w2)) = bounds grid
+    ((_, w1), (_, w2)) = A.bounds grid
     w = w2 + 1 - w1
 
 -- }}}
 
--- {{{ auto
--- | Read from a space-delimited `ByteString`.
-class ReadBS a where
-  {-# INLINE convertBS #-}
-  convertBS :: BS.ByteString -> a
-  default convertBS :: (Read a) => BS.ByteString -> a
-  convertBS = read . BS.unpack
+-- {{{ Grid
 
-  -- | For use with `U.unfoldrExactN`.
-  {-# INLINE readBS #-}
-  readBS :: BS.ByteString -> (a, BS.ByteString)
-  readBS !bs =
-    let (!bs1, !bs2) = BS.break isSpace bs
-     in (convertBS bs1, bs2)
+modifyArray :: (MArray a e m, Ix i, Monad m) => a i e -> i -> (e -> e) -> m ()
+modifyArray arr idx updateFn = do
+  currentValue <- readArray arr idx
+  let newValue = updateFn currentValue
+  writeArray arr idx newValue
 
-  -- | For use with `U.unfoldr`.
-  {-# INLINE readMayBS #-}
-  readMayBS :: BS.ByteString -> Maybe (a, BS.ByteString)
-  readMayBS !bs
-    | BS.null bs = Nothing
-    | otherwise =
-        let (!bs1, !bs2) = BS.break isSpace bs
-         in Just (convertBS bs1, bs2)
+rotateGrid :: (A.IArray UArray e) => UArray (Int, Int) e -> UArray (Int, Int) e
+rotateGrid grid =
+  A.listArray newBnds [ grid A.! newIndex i j | i <- [rMin' .. rMax'], j <- [cMin' .. cMax'] ]
+  where
+    ((rMin, cMin), (rMax, cMax)) = A.bounds grid
+    newBnds@((rMin', cMin'), (rMax', cMax')) = ((cMin, rMin), (cMax, rMax))
+    newIndex i' j' = (rMax + rMin - j', i')
 
-instance ReadBS Int where
-  {-# INLINE convertBS #-}
-  convertBS = fst . readBS
-  {-# INLINE readBS #-}
-  readBS = fromJust . readMayBS
-  {-# INLINE readMayBS #-}
-  readMayBS = BS.readInt
+shiftGrid :: (A.IArray UArray e) => UArray (Int, Int) e -> (Int, Int) -> UArray (Int, Int) e
+shiftGrid grid (s, t) =
+  A.listArray bnds [grid A.! (loop rMin rMax i s, loop cMin cMax j t) | i <- [rMin .. rMax], j <- [cMin .. cMax]]
+  where
+    bnds@((rMin, cMin), (rMax, cMax)) = A.bounds grid
+    loop low high curr shift =
+      let len = high - low + 1
+          offset = curr - low
+       in low + ((offset + shift) `mod` len)
 
-instance ReadBS Integer where
-  {-# INLINE convertBS #-}
-  convertBS = fst . readBS
-  {-# INLINE readBS #-}
-  readBS = fromJust . readMayBS
-  {-# INLINE readMayBS #-}
-  readMayBS = BS.readInteger
+prefixSumGridArray :: UArray (Int, Int) Int -> UArray (Int, Int) Int
+prefixSumGridArray as = runSTUArray $ do
+  s <- newArray b (0 :: Int)
+  for_ (range (A.bounds as)) $ \(i, j) -> writeArray s (i + 1, j + 1) (as A.! (i, j))
+  for_ [(i, j) | i <- [lh .. uh + 1], j <- [lw .. uw]] $ \(i, j) -> do
+    x <- readArray s (i, j)
+    Main.modifyArray s (i, j + 1) (+ x)
+  for_ [(i, j) | j <- [lw .. uw + 1], i <- [lh .. uh]] $ \(i, j) -> do
+    x <- readArray s (i, j)
+    Main.modifyArray s (i + 1, j) (+ x)
+  return s
+  where
+    ((lh, lw), (uh, uw)) = A.bounds as
+    b = ((lh, lw), (uh + 1, uw + 1))
 
-instance ReadBS Float
-
-instance ReadBS Double
-
-instance ReadBS Char where
-  {-# INLINE convertBS #-}
-  convertBS = BS.head
-
-instance ReadBS String where
-  {-# INLINE convertBS #-}
-  convertBS = BS.unpack
-
-instance ReadBS BS.ByteString where
-  {-# INLINE convertBS #-}
-  convertBS = id
-
-instance (ReadBS a1, ReadBS a2) => ReadBS (a1, a2) where
-  {-# INLINE convertBS #-}
-  convertBS !bs0 =
-    let (!a1, !bs1) = readBS (BS.dropWhile isSpace bs0)
-        !a2 = convertBS (BS.dropWhile isSpace bs1)
-     in (a1, a2)
-  {-# INLINE readBS #-}
-  readBS = fromJust . readMayBS
-  {-# INLINE readMayBS #-}
-  readMayBS !bs0 = do
-    (!x1, !bs1) <- readMayBS bs0
-    (!x2, !bs2) <- readMayBS bs1
-    Just ((x1, x2), bs2)
-
-instance (ReadBS a1, ReadBS a2, ReadBS a3) => ReadBS (a1, a2, a3) where
-  {-# INLINE convertBS #-}
-  convertBS !bs0 =
-    let (!a1, !bs1) = readBS (BS.dropWhile isSpace bs0)
-        (!a2, !bs2) = readBS (BS.dropWhile isSpace bs1)
-        !a3 = convertBS (BS.dropWhile isSpace bs2)
-     in (a1, a2, a3)
-  {-# INLINE readBS #-}
-  readBS = fromJust . readMayBS
-  {-# INLINE readMayBS #-}
-  readMayBS !bs0 = do
-    (!x1, !bs1) <- readMayBS bs0
-    (!x2, !bs2) <- readMayBS bs1
-    (!x3, !bs3) <- readMayBS bs2
-    Just ((x1, x2, x3), bs3)
-
--- | Parses one line via the `ReadBS` class.
-auto :: (ReadBS a) => IO a
-auto = convertBS <$> BS.getLine
+rectRangeSum :: UArray (Int, Int) Int -> (Int, Int) -> (Int, Int) -> Int
+rectRangeSum s (a, b) (c, d) = s A.! (c, d) - s A.! (a, d) - s A.! (c, b) + s A.! (a, b)
 
 -- }}}
 
--- {{{ Debugging
-#ifndef ATCODER
-dbg :: Show a => a -> ()
-dbg !x = let !_ = traceShow x () in ()
+-- {{{ Tuple
 
-#else
-dbg :: (Show a) => a -> ()
-dbg = const ()
+instance (Num a) => Num (a, a) where
+  (x1, x2) + (y1, y2) = (x1 + y1, x2 + y2)
+  (x1, x2) - (y1, y2) = (x1 - y1, x2 - y2)
+  (x1, x2) * (y1, y2) = (x1 * y1, x2 * y2)
+  negate (x1, x2) = (negate x1, negate x2)
+  abs (x1, x2) = (abs x1, abs x2)
+  signum (x1, x2) = (signum x1, signum x2)
+  fromInteger n = (fromInteger n, fromInteger n)
 
-#endif
+--- }}}
+
+-- {{{ List
+
+countBy :: (Foldable t) => (e -> Bool) -> t e -> Int
+countBy predicate = foldr (\a acc -> if predicate a then acc + 1 else acc) 0
+
 -- }}}
 
+-- {{{ Buffer
 
-{-- Main --}
+data Buffer s a = Buffer
+  { bufferVars         :: !(VUM.MVector s Int),
+    internalBuffer     :: !(VUM.MVector s a),
+    internalBufferSize :: !Int
+  }
+
+_bufferFrontPos :: Int
+_bufferFrontPos = 0
+
+_bufferBackPos :: Int
+_bufferBackPos = 1
+
+newBufferAsQueue :: (VU.Unbox a, PrimMonad m) => Int -> m (Buffer (PrimState m) a)
+newBufferAsQueue n = Buffer <$> VUM.replicate 2 0 <*> VUM.unsafeNew n <*> pure n
+
+newBufferAsDeque :: (VU.Unbox a, PrimMonad m) => Int -> m (Buffer (PrimState m) a)
+newBufferAsDeque n =
+  Buffer <$> VUM.replicate 2 n <*> VUM.unsafeNew (2 * n) <*> pure (2 * n)
+
+popFrontBuf :: (VU.Unbox a, PrimMonad m) => Buffer (PrimState m) a -> m (Maybe a)
+popFrontBuf Buffer {bufferVars, internalBuffer} = do
+  f <- VUM.unsafeRead bufferVars _bufferFrontPos
+  b <- VUM.unsafeRead bufferVars _bufferBackPos
+  if f < b
+    then do
+      VUM.unsafeWrite bufferVars _bufferFrontPos (f + 1)
+      pure <$> VUM.unsafeRead internalBuffer f
+    else return Nothing
+{-# INLINE popFrontBuf #-}
+
+pushFrontBuf :: (VU.Unbox a, PrimMonad m) => a -> Buffer (PrimState m) a -> m ()
+pushFrontBuf x Buffer {bufferVars, internalBuffer} = do
+  f <- VUM.unsafeRead bufferVars _bufferFrontPos
+  VUM.unsafeWrite bufferVars _bufferFrontPos (f - 1)
+  assert (f > 0) $ do
+    VUM.unsafeWrite internalBuffer (f - 1) x
+{-# INLINE pushFrontBuf #-}
+
+pushBackBuf :: (VU.Unbox a, PrimMonad m) => a -> Buffer (PrimState m) a -> m ()
+pushBackBuf x Buffer {bufferVars, internalBuffer, internalBufferSize} = do
+  b <- VUM.unsafeRead bufferVars _bufferBackPos
+  VUM.unsafeWrite bufferVars _bufferBackPos (b + 1)
+  assert (b < internalBufferSize) $ do
+    VUM.unsafeWrite internalBuffer b x
+{-# INLINE pushBackBuf #-}
+
+-- }}}
+
+----------------------------------------------------------------------
+
+-- | O(V + E)
+bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
+bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
+  dist <- newArray b initial
+  queue <- newBufferAsQueue (rangeSize b)
+
+  forM_ v0s $ \(v0, d0) -> do
+    writeArray dist v0 d0
+    pushBackBuf v0 queue
+
+  aux queue dist
+  return dist
+  where
+    aux queue dist = do
+      !entry <- popFrontBuf queue
+
+      case entry of
+        Nothing -> return ()
+        Just v -> do
+          d <- readArray dist v
+          us <- filterM (fmap (== initial) . readArray dist) (nextStates v)
+
+          forM_ us $ \ !u -> do
+            writeArray dist u $! d + 1
+            pushBackBuf u queue
+
+          aux queue dist
+
+gridNeighbors :: UArray (Int, Int) Char -> (Int, Int) -> [(Int, Int)]
+gridNeighbors grid (y, x) = filter isPassable neighbors
+  where
+    isPassable (ny, nx) = inRange (A.bounds grid) (ny, nx)
+    neighbors = [(y + dy, x + dx) | (dy, dx) <- dir8]
+    dir8 = [(dx, dy) | dx <- [-1, 0, 1], dy <- [-1, 0, 1], (dx, dy) /= (0, 0)]
 
 main :: IO ()
-main = do 
-  n <- getInt
-  let !_ = dbg n
-  print n
+main = do
+  [h, w] <- getInts
+  grid <- getCharGrid ((0, 0), (h - 1, w - 1))
+  let bnds = A.bounds grid
+
+  -- T=1 に波の発生源となるマス (B1集合) を特定する
+  -- (初期状態が '.' かつ、8近傍のどこかに '#' があるマス)
+  let b1 = [ pos 
+           | pos <- A.range bnds
+           , grid A.! pos == '.'
+           , any (\n -> grid A.! n == '#') (gridNeighbors grid pos)
+           ]
+
+  if null b1
+    -- もし発生源がなければ、波は立ち消えてずっと '.' になる
+    then do
+      let ans = A.listArray @UArray bnds (repeat '.')
+      printCharGrid ans
+    else do
+      -- B1集合を始点とした多始点BFSで最短チェビシェフ距離を求める
+      let distArray = bfsWithBuffer (gridNeighbors grid) (maxBound :: Int) bnds [(pos, 0) | pos <- b1]
+          
+          -- T = 10^100 (偶数) の盤面判定: B1からの距離が奇数のマスが最終的に '#' となる
+          ans = A.listArray @UArray bnds 
+                [ if d /= maxBound && d `mod` 2 == 1 then '#' else '.' 
+                | pos <- A.range bnds
+                , let d = distArray A.! pos 
+                ]
+      printCharGrid ans
