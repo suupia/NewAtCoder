@@ -37,6 +37,7 @@ import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
 import qualified Data.Sequence                as Seq
 import           Data.Set                     (Set)
 import qualified Data.Set                     as Set
+import           Data.Tuple
 import qualified Data.Vector                  as V
 import qualified Data.Vector.Algorithms.Intro as VAIT
 import qualified Data.Vector.Generic          as VG

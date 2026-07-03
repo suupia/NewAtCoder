@@ -37,6 +37,7 @@ import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
 import qualified Data.Sequence                as Seq
 import           Data.Set                     (Set)
 import qualified Data.Set                     as Set
+import           Data.Tuple
 import qualified Data.Vector                  as V
 import qualified Data.Vector.Algorithms.Intro as VAIT
 import qualified Data.Vector.Generic          as VG
@@ -592,6 +593,18 @@ digitsInBase base n = go n []
 -- | Convert a list of digits in a given base (most significant digit first) into a number
 fromDigitsInBase :: (Foldable t, Num a) => a -> t a -> a
 fromDigitsInBase base = foldl' (\acc i -> acc * base + i) 0
+
+-- | 0と1の文字列(String)をWord64に変換する
+parseBin :: String -> Word64
+parseBin = foldl' f 0
+  where
+    f acc '1' = (acc `shiftL` 1) .|. 1
+    f acc '0' = (acc `shiftL` 1)
+    f acc _   = acc -- \r などの改行文字を無視するためのフォールバック
+
+-- | Word64を長さ l の二進数文字列(String)にフォーマットする
+formatBin :: Int -> Word64 -> String
+formatBin l w = [if testBit w i then '1' else '0' | i <- [l - 1, l - 2 .. 0]]
 
 -- }}}
 
