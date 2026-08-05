@@ -356,27 +356,77 @@ shakutori p op invOp identity as = go as as 0 identity
 
 -- {{{ BFS
 
--- | Breadth First Search
--- | O(V + E)
+-- | 幅優先探索 (リストキュー版)
+-- Time: O(V + E), Space: O(V)
 bfs :: (Ix v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
-bfs nextVs initDist b v0s = runSTUArray $ do
-  dist <- newArray b initDist
-  -- Set the initial distances
+bfs nextStates initial bnds v0s = runSTUArray $ do
+  -- 距離配列を初期化
+  dist <- newArray bnds initial
+
+  -- 始点の設定
   forM_ v0s $ uncurry (writeArray dist)
-  -- Manage the queue as a list
-  let initialQueue = [v0 | (v0, _) <- v0s]
-  aux initialQueue dist
-  return dist
-  where
-    aux [] _ = return () -- Exit if the queue is empty
-    aux (v : queue) dist = do
-      d <- readArray dist v
-      -- Enumerate unvisited vertices
-      us <- filterM (fmap (== initDist) . readArray dist) (nextVs v)
-      -- Set the distances of the unvisited vertices
-      forM_ us $ \u -> do
-        writeArray dist u (d + 1)
-      aux (queue ++ us) dist
+
+  -- front と rear による軽量キュー
+  let go [] [] = pure ()
+      go [] rear = go (reverse rear) []
+      go (u : front) rear = do
+        d <- readArray dist u
+        let ns = nextStates u
+
+        -- 未訪問 (値が initial のまま) の頂点を抽出
+        unvisitedNs <-
+          filterM
+            ( \v -> do
+                val <- readArray dist v
+                pure (val == initial)
+            )
+            ns
+
+        -- 距離を更新し、rear（次ターンのキュー）に追加
+        forM_ unvisitedNs $ \v -> writeArray dist v (d + 1)
+        let nextRear = foldl' (flip (:)) rear unvisitedNs
+
+        go front nextRear
+
+  -- 初期キューは始点のリスト
+  go (map fst v0s) []
+  pure dist
+
+-- | Breadth First Search (In-place update for both visited and dist)
+-- 外部で作成された visited 配列と dist 配列を両方受け取り、In-place に更新する。
+-- 関数内部でのアロケーションが一切発生しないため、複数回呼び出しても高速（O(V' + E')）。
+-- すでに visited が True の頂点はスキップされる。
+bfsInplace :: (Ix v) => STUArray s v Bool -> STUArray s v Int -> (v -> [v]) -> [(v, Int)] -> ST s ()
+bfsInplace visited dist nextStates v0s = do
+  -- 始点の設定 (visited と dist の両方を更新)
+  forM_ v0s $ \(v, d) -> do
+    writeArray visited v True
+    writeArray dist v d
+
+  let go [] [] = pure ()
+      go [] rear = go (reverse rear) []
+      go (u : front) rear = do
+        d <- readArray dist u
+        let ns = nextStates u
+
+        -- visited 配列を見て未訪問のものを抽出
+        unvisitedNs <-
+          filterM
+            ( \v -> do
+                isV <- readArray visited v
+                pure (not isV)
+            )
+            ns
+
+        -- visited を True にし、距離を dist に書き込む
+        forM_ unvisitedNs $ \v -> do
+          writeArray visited v True
+          writeArray dist v (d + 1)
+
+        let nextRear = foldl' (flip (:)) rear unvisitedNs
+        go front nextRear
+
+  go (map fst v0s) []
 
 -- | O(V + E)
 bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
@@ -778,68 +828,65 @@ powMod a n
 
 -- | 階乗と階乗の逆元を保持するテーブル
 data CombiTable = CombiTable
-  { fact :: VU.Vector Int
-  , inv :: VU.Vector Int
+  { fact :: VU.Vector Int,
+    inv  :: VU.Vector Int
   }
 
 -- | テーブルの構築 O(N)
 newCombiTable :: Int -> CombiTable
-newCombiTable n = 
-  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1..n])
+newCombiTable n =
+  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1 .. n])
       -- フェルマーの小定理で (n!) の逆元を求める
       lastInv = getModInt $ invMod (ModInt (VU.last f))
-      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1..n])
-  in CombiTable f ifact
+      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1 .. n])
+   in CombiTable f ifact
 
 -- | 組み合わせ nCr の計算 O(1)
 nCr :: CombiTable -> Int -> Int -> Int
 nCr table n r
   | r < 0 || r > n = 0
-  | otherwise = 
+  | otherwise =
       let factN = fact table VU.! n
           invactR = inv table VU.! r
           invactNR = inv table VU.! (n - r)
-      in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
+       in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
 
 -- }}}
 
 -- {{{ Debug
 
-#ifndef ATCODER
-dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
-#else
-dbg :: Show a => a -> (); dbg = const ()
-#endif
+dbg :: (Show a) => a -> ()
+dbg !x = let !_ = traceShow x () in ()
 
 -- }}}
 
 ----------------------------------------------------------------------
 
+-- [Required]
+-- import Data.Array.IArray
+-- import Data.Array.Unboxed (UArray)
 gridNeighbors :: UArray (Int, Int) Char -> (Int, Int) -> [(Int, Int)]
 gridNeighbors grid (y, x) = filter isPassable neighbors
   where
     isPassable (ny, nx) = inRange (A.bounds grid) (ny, nx) && grid A.! (ny, nx) == '#'
     neighbors = [(y + dy, x + dx) | (dy, dx) <- dir8]
-    dir8 = [(dx, dy) | dx <- [-1, 0, 1], dy <- [-1, 0, 1], (dx, dy) /= (0, 0)]
-
-
-solve h w grid bnds = runST $ do
-  visited <- newArray bnds False :: ST s (STUArray s (Int, Int) Bool)
-  let step cnt pos@(i, j) = do
-        let isSensor = (=='#') $ grid A.! pos
-        isVisited <- readArray visited pos
-        let isSearch = not isVisited && isSensor
-        when isSearch $ do
-          let dist = bfsWithBuffer (gridNeighbors grid) (maxBound::Int) bnds [(pos, 0)]
-          let vs = [v | (v, d) <- A.assocs dist, d /= maxBound]
-          forM_ vs $ \v -> do
-            writeArray visited v True
-        pure $ bool cnt (cnt + 1) isSearch
-  foldM step 0 $ A.indices grid
+    dir8 = [(i, j) | i <- [-1, 0, 1], j <- [-1, 0, 1], (i, j) /= (0, 0)]
 
 main :: IO ()
 main = do
   [h, w] <- getInts
   let bnds = ((0, 0), (h - 1, w - 1))
   grid <- getCharGrid bnds
-  print $ solve h w grid bnds
+  let isSensor u = grid A.! u == '#'
+  let ans = runST $ do
+        visited <- newArray bnds False :: ST s (STUArray s (Int, Int) Bool)
+        dist <- newArray bnds (maxBound :: Int) :: ST s (STUArray s (Int, Int) Int) 
+        let step acc u = do
+              isVisited <- readArray visited u
+              writeArray visited u True
+              let isSearch = not isVisited && isSensor u
+              when isSearch $ do
+                bfsInplace visited dist (gridNeighbors grid) [(u, 0)]
+              pure $ bool acc (acc + 1) isSearch
+        foldM step 0 [(i, j) | i <- [0..h-1], j <- [0..w-1]]
+  print ans

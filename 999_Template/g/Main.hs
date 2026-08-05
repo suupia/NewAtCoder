@@ -356,27 +356,71 @@ shakutori p op invOp identity as = go as as 0 identity
 
 -- {{{ BFS
 
--- | Breadth First Search
--- | O(V + E)
+-- | 幅優先探索 (リストキュー版)
+-- Time: O(V + E), Space: O(V)
 bfs :: (Ix v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
-bfs nextVs initDist b v0s = runSTUArray $ do
-  dist <- newArray b initDist
-  -- Set the initial distances
+bfs nextStates initial bnds v0s = runSTUArray $ do
+  -- 距離配列を初期化
+  dist <- newArray bnds initial
+
+  -- 始点の設定
   forM_ v0s $ uncurry (writeArray dist)
-  -- Manage the queue as a list
-  let initialQueue = [v0 | (v0, _) <- v0s]
-  aux initialQueue dist
-  return dist
-  where
-    aux [] _ = return () -- Exit if the queue is empty
-    aux (v : queue) dist = do
-      d <- readArray dist v
-      -- Enumerate unvisited vertices
-      us <- filterM (fmap (== initDist) . readArray dist) (nextVs v)
-      -- Set the distances of the unvisited vertices
-      forM_ us $ \u -> do
-        writeArray dist u (d + 1)
-      aux (queue ++ us) dist
+
+  -- front と rear による軽量キュー
+  let go [] [] = pure ()
+      go [] rear = go (reverse rear) []
+      go (u:front) rear = do
+        d <- readArray dist u
+        let ns = nextStates u
+
+        -- 未訪問 (値が initial のまま) の頂点を抽出
+        unvisitedNs <- filterM (\v -> do
+            val <- readArray dist v
+            pure (val == initial)
+          ) ns
+
+        -- 距離を更新し、rear（次ターンのキュー）に追加
+        forM_ unvisitedNs $ \v -> writeArray dist v (d + 1)
+        let nextRear = foldl' (flip (:)) rear unvisitedNs
+
+        go front nextRear
+
+  -- 初期キューは始点のリスト
+  go (map fst v0s) []
+  pure dist
+
+-- | Breadth First Search (In-place update for both visited and dist)
+-- 外部で作成された visited 配列と dist 配列を両方受け取り、In-place に更新する。
+-- 関数内部でのアロケーションが一切発生しないため、複数回呼び出しても高速（O(V' + E')）。
+-- すでに visited が True の頂点はスキップされる。
+bfsInplace :: (Ix v) => STUArray s v Bool -> STUArray s v Int -> (v -> [v]) -> [(v, Int)] -> ST s ()
+bfsInplace visited dist nextStates v0s = do
+  -- 始点の設定 (visited と dist の両方を更新)
+  forM_ v0s $ \(v, d) -> do
+    writeArray visited v True
+    writeArray dist v d
+
+  let go [] [] = pure ()
+      go [] rear = go (reverse rear) []
+      go (u:front) rear = do
+        d <- readArray dist u
+        let ns = nextStates u
+
+        -- visited 配列を見て未訪問のものを抽出
+        unvisitedNs <- filterM (\v -> do
+            isV <- readArray visited v
+            pure (not isV)
+          ) ns
+
+        -- visited を True にし、距離を dist に書き込む
+        forM_ unvisitedNs $ \v -> do
+          writeArray visited v True
+          writeArray dist v (d + 1)
+
+        let nextRear = foldl' (flip (:)) rear unvisitedNs
+        go front nextRear
+
+  go (map fst v0s) []
 
 -- | O(V + E)
 bfsWithBuffer :: (Ix v, VUM.Unbox v) => (v -> [v]) -> Int -> (v, v) -> [(v, Int)] -> UArray v Int
@@ -407,6 +451,99 @@ bfsWithBuffer nextStates initial b v0s = runSTUArray $ do
           aux queue dist
 
 --- }}}
+
+-- {{{ Dijkstra
+
+-- | ダイクストラ法 (Data.Set による優先度付きキュー)
+-- Time: O((V + E) log V), Space: O(V + E)
+dijkstra ::
+  (Ix v) =>
+  (v -> [(v, Int)]) -> -- 隣接状態と重み
+  (v, v) ->          -- 頂点の範囲 (bounds)
+  v ->               -- 始点
+  UArray v Int
+dijkstra nextStates bnds start = runSTUArray $ do
+  -- INF 初期化 (maxBound :: Int)
+  dist <- newArray bnds maxBound
+  writeArray dist start 0
+
+  let go !pq
+        | Set.null pq = pure ()
+        | otherwise = do
+            let ((d, u), pq') = Set.deleteFindMin pq
+            du <- readArray dist u
+            if d > du
+              then go pq'
+              else do
+                pq'' <- foldM (relax u d) pq' (nextStates u)
+                go pq''
+
+      relax u d acc (v, w) = do
+        let d' = d + w
+        dv <- readArray dist v
+        if d' < dv
+          then do
+            writeArray dist v d'
+            pure $ Set.insert (d', v) acc
+          else pure acc
+
+  go (Set.singleton (0, start))
+  pure dist
+
+dijkstraWithPrev ::
+  (Ix v) =>
+  (v -> [(v, Int)]) ->
+  (v, v) ->
+  v ->
+  (UArray v Int, A.Array v v)
+dijkstraWithPrev nextStates bnds start = runST $ do
+  -- STUArray と STArray を別々に作成して型の曖昧性を回避
+  dist <- newSTUArray bnds maxBound
+  prev <- newSTArray bnds start
+  writeArray dist start 0
+
+  let go !pq
+        | Set.null pq = pure ()
+        | otherwise = do
+            let ((d, u), pq') = Set.deleteFindMin pq
+            du <- readArray dist u
+            if d > du
+              then go pq'
+              else do
+                pq'' <- foldM (relax u d) pq' (nextStates u)
+                go pq''
+
+      relax u d acc (v, w) = do
+        let d' = d + w
+        dv <- readArray dist v
+        if d' < dv
+          then do
+            writeArray dist v d'
+            writeArray prev v u
+            pure $ Set.insert (d', v) acc
+          else pure acc
+
+  go (Set.singleton (0, start))
+  dRes <- freeze dist
+  pRes <- freeze prev
+  pure (dRes, pRes)
+  where
+    -- 型を確定させるためのヘルパー
+    newSTUArray :: (Ix i) => (i, i) -> Int -> ST s (STUArray s i Int)
+    newSTUArray = newArray
+    
+    newSTArray :: (Ix i) => (i, i) -> a -> ST s (STArray s i a)
+    newSTArray = newArray
+
+-- | 始点 s から 終点 t までの経路を復元する
+reconstructPath :: (Ix v, Eq v) => A.Array v v -> v -> v -> [v]
+reconstructPath prev start target = go target []
+  where
+    go v acc
+      | v == start = start : acc
+      | otherwise = go (prev A.! v) (v : acc)
+
+-- }}}
 
 -- {{{ UnionFind
 
@@ -784,7 +921,7 @@ data CombiTable = CombiTable
 
 -- | テーブルの構築 O(N)
 newCombiTable :: Int -> CombiTable
-newCombiTable n = 
+newCombiTable n =
   let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1..n])
       -- フェルマーの小定理で (n!) の逆元を求める
       lastInv = getModInt $ invMod (ModInt (VU.last f))
@@ -795,7 +932,7 @@ newCombiTable n =
 nCr :: CombiTable -> Int -> Int -> Int
 nCr table n r
   | r < 0 || r > n = 0
-  | otherwise = 
+  | otherwise =
       let factN = fact table VU.! n
           invactR = inv table VU.! r
           invactNR = inv table VU.! (n - r)
@@ -805,11 +942,11 @@ nCr table n r
 
 -- {{{ Debug
 
-#ifndef ATCODER
+
 dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
-#else
-dbg :: Show a => a -> (); dbg = const ()
-#endif
+
+
+
 
 -- }}}
 

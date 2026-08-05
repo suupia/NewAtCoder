@@ -817,17 +817,35 @@ nCr table n r
 
 -- {{{ Debug
 
-#ifndef ATCODER
+
 dbg :: Show a => a -> (); dbg !x = let !_ = traceShow x () in ()
-#else
-dbg :: Show a => a -> (); dbg = const ()
-#endif
+
+
+
 
 -- }}}
 
 ----------------------------------------------------------------------
 
+solve cv bv n k = VU.and $ VU.zipWith (>=) uv maxLv
+  where
+    xl = bv VU.! (k - 1)
+    xr = bv VU.! (n - 1) `xor` xl
+    av = VU.fromList $ [c `xor` if i <= k then xr else xl | i <- [1..n], let c = cv VU.! (i - 1)]
+    uv = VU.map (122 -) av
+    lv = VU.map (\a -> max (97 - a) 0) av
+    -- Lの後ろからの累積最大値を計算
+    maxLv = VU.scanr1 max lv
+
 main :: IO ()
 main = do
   [n] <- getInts
-  return ()
+  s <- getLine
+  let cv = VU.fromList $ map ord s
+  let bv = VU.scanl1 xor cv
+  let ans = length $ filter id $ [solve cv bv n k | k <- [1..n-1]]
+  print ans
+
+
+
+

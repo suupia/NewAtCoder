@@ -37,14 +37,15 @@ import           Data.Sequence                (Seq (Empty, (:<|), (:|>)), (<|),
 import qualified Data.Sequence                as Seq
 import           Data.Set                     (Set)
 import qualified Data.Set                     as Set
-import           Data.Tuple
 import qualified Data.Vector                  as V
 import qualified Data.Vector.Algorithms.Intro as VAIT
 import qualified Data.Vector.Generic          as VG
 import qualified Data.Vector.Unboxed          as VU
 import qualified Data.Vector.Unboxed.Mutable  as VUM
 import           Data.Word
+import           Data.Tuple
 import           Debug.Trace                  (traceShow)
+import Data.Graph.Inductive (neighbors)
 
 -- {{{ IO
 
@@ -778,28 +779,28 @@ powMod a n
 
 -- | 階乗と階乗の逆元を保持するテーブル
 data CombiTable = CombiTable
-  { fact :: VU.Vector Int,
-    inv  :: VU.Vector Int
+  { fact :: VU.Vector Int
+  , inv :: VU.Vector Int
   }
 
 -- | テーブルの構築 O(N)
 newCombiTable :: Int -> CombiTable
-newCombiTable n =
-  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1 .. n])
+newCombiTable n = 
+  let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1..n])
       -- フェルマーの小定理で (n!) の逆元を求める
       lastInv = getModInt $ invMod (ModInt (VU.last f))
-      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1 .. n])
-   in CombiTable f ifact
+      ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1..n])
+  in CombiTable f ifact
 
 -- | 組み合わせ nCr の計算 O(1)
 nCr :: CombiTable -> Int -> Int -> Int
 nCr table n r
   | r < 0 || r > n = 0
-  | otherwise =
+  | otherwise = 
       let factN = fact table VU.! n
           invactR = inv table VU.! r
           invactNR = inv table VU.! (n - r)
-       in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
+      in (factN * ((invactR * invactNR) `mod` modVal)) `mod` modVal
 
 -- }}}
 
@@ -815,6 +816,18 @@ dbg :: Show a => a -> (); dbg = const ()
 
 ----------------------------------------------------------------------
 
+solve n neighbors = runST $ do
+  visited <- newArray (1, n) False :: ST s (STUArray s Int Bool)
+  let step cur u = do
+        isVisited <- readArray visited u
+        unless isVisited $ do
+          let dist = bfsWithBuffer neighbors (maxBound::Int) (1, n) [(u, 0)]
+          let vs = [v | (v, d) <- A.assocs dist, d /= maxBound]
+          forM_ vs $ \v -> do
+            writeArray visited v True
+        return $ bool (cur + 1) cur isVisited
+  foldM step 0 [1..n]
+
 main :: IO ()
 main = do
   [n, m] <- getInts
@@ -822,14 +835,5 @@ main = do
   let uvs = uvs' ++ map swap uvs'
   let g = IM.fromListWith (++) [(u, [v]) | (u, v) <- uvs]
   let neighbors u = fromMaybe [] $ g IM.!? u
-  let dist u = bfsWithBuffer neighbors (maxBound::Int) (1, n) [(u, 0)]
-  let step (s, cnt) u = if IS.member u s
-                        then (s, cnt) 
-                        else (ns, nCnt)
-                          where
-                            res = dist u
-                            visited = [ v | (v, d) <- A.assocs res, d /= maxBound]
-                            ns = foldl' (flip IS.insert) s visited
-                            nCnt = cnt + 1
-  let (_, ans) = foldl' step (IS.empty, 0) [1..n]
+  let ans = solve n neighbors
   print ans
