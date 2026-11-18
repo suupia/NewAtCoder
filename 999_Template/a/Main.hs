@@ -919,7 +919,12 @@ data CombiTable = CombiTable
   , inv :: VU.Vector Int
   }
 
--- | テーブルの構築 O(N)
+-- | 0 から n までの階乗テーブルおよび階乗の逆元テーブルを O(N) で構築する関数
+--- 
+-- 【計算の流れ】
+-- 1. fact: 0! から n! までの階乗を前から順に計算 (scanl')
+-- 2. lastInv: フェルマーの小定理を用いて (n!)^(-1) を 1 回だけ O(log p) で計算
+-- 3. inv: ((k-1)!)^(-1) = (k!)^(-1) * k という関係式を使い、後ろから逆元テーブルを O(n) で構築 (scanr')- | テーブルの構築 O(N)
 newCombiTable :: Int -> CombiTable
 newCombiTable n =
   let f = VU.scanl' (\acc i -> (acc * i) `mod` modVal) 1 (VU.fromList [1..n])
@@ -928,7 +933,8 @@ newCombiTable n =
       ifact = VU.scanr' (\i acc -> (acc * i) `mod` modVal) lastInv (VU.fromList [1..n])
   in CombiTable f ifact
 
--- | 組み合わせ nCr の計算 O(1)
+-- | 組み合わせ nCr mod modVal の計算 O(1)
+-- nCr = n! / (r! * (n-r)!) = fact[n] * inv[r] * inv[n-r] mod modVal
 nCr :: CombiTable -> Int -> Int -> Int
 nCr table n r
   | r < 0 || r > n = 0
