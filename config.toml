@@ -1,0 +1,15 @@
+root = "/Users/koki/NewAtCoder"
+alphabetic = true
+
+[template]
+problem = "/Users/koki/NewAtCoder/problem_template"
+
+[language.hs]
+extensions = ["hs"]
+compile = "stack --stack-yaml /Users/koki/NewAtCoder/atcoder-haskell/stack.yaml ghc -- -O2 -i/Users/koki/NewAtCoder/atcoder-haskell/src -outputdir {problem}/.build -o {executable} {file}"
+run = "{executable}"
+presubmit = "python3 /Users/koki/NewAtCoder/scripts/bundle.py {file}"
+
+[language.hs.submit]
+# AtCoder の Haskell (GHC) 言語ID（コンテストの提出ページや `cpg` の言語一覧に合わせて調整してください）
+atcoder = "5027"
