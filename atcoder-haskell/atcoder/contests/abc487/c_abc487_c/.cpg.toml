@@ -1,0 +1,9 @@
+kind = "problem"
+service = "atcoder"
+id = "abc487_c"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_c"
+contest_id = "abc487"
+title = "C - Melonpan"
+
+[template_checksums]
+"Main.hs" = "f094f948dd137d0205dd6ae87782611a177efab7db651c5b2b5687e2ace06f14"

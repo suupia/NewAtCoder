@@ -1,3 +1,4 @@
+-- https://github.com/suupia/NewAtCoder
 {-# LANGUAGE CPP #-}
 
 module Main where

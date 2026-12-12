@@ -1,0 +1,6 @@
+kind = "problem"
+service = "atcoder"
+id = "abc300_f"
+url = "https://atcoder.jp/contests/abc300/tasks/abc300_f"
+contest_id = "abc300"
+title = "F - More Holidays"

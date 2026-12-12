@@ -1,0 +1,9 @@
+kind = "problem"
+service = "atcoder"
+id = "practice_1"
+url = "https://atcoder.jp/contests/abs/tasks/practice_1"
+contest_id = "abs"
+title = "PracticeA - Welcome to AtCoder"
+
+[template_checksums]
+"Main.hs" = "f094f948dd137d0205dd6ae87782611a177efab7db651c5b2b5687e2ace06f14"

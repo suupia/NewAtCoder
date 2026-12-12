@@ -13,6 +13,52 @@
                 "isDefault": true
             }
         },
+        // [cpg] AtCoder
+        {
+            "label": "[cpg] Test",
+            "type": "shell",
+            "command": "cpg",
+            "args": [
+                "test",
+                "${fileBasename}"
+            ],
+            "options": {
+                "cwd": "${fileDirname}"
+            },
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "[cpg] Submit",
+            "type": "shell",
+            "command": "cpg",
+            "args": [
+                "submit",
+                "-o",
+                "${fileBasename}"
+            ],
+            "options": {
+                "cwd": "${fileDirname}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "[cpg] Copy for Browser Submit",
+            "type": "shell",
+            "command": "cpg",
+            "args": [
+                "submit",
+                "-co",
+                "${fileBasename}"
+            ],
+            "options": {
+                "cwd": "${fileDirname}"
+            },
+            "problemMatcher": []
+        },
         // [WIndows] AtCoder
         {
             "label": "Test scripts for Atcoder",

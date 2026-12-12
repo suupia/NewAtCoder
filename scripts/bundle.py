@@ -31,8 +31,8 @@ def find_lib_root(start_dir: Path | None = None) -> Path:
     raise FileNotFoundError("Could not locate atcoder-haskell/src directory")
 
 
-def parse_haskell_file(path: Path) -> tuple[list[str], list[str], list[str], str]:
-    """Parse a Haskell file into (language_pragmas, lib_imports, ext_imports, body).
+def parse_haskell_file(path: Path) -> tuple[list[str], list[str], list[str], list[str], str]:
+    """Parse a Haskell file into (leading_comments, language_pragmas, lib_imports, ext_imports, body).
 
     Handles multi-line module headers and multi-line import statements.
     """
@@ -40,12 +40,14 @@ def parse_haskell_file(path: Path) -> tuple[list[str], list[str], list[str], str
     n = len(lines)
     i = 0
 
+    leading_comments: list[str] = []
     pragmas: list[str] = []
     lib_imports: list[str] = []
     ext_imports: list[str] = []
     body_lines: list[str] = []
 
     in_header = True
+    seen_module = False
     while i < n:
         line = lines[i]
         stripped = line.strip()
@@ -58,13 +60,21 @@ def parse_haskell_file(path: Path) -> tuple[list[str], list[str], list[str], str
                 i += 1
                 continue
 
-            # Blank line or comment before module/imports
-            if stripped == "" or stripped.startswith("--"):
+            # Blank line before module/imports
+            if stripped == "":
+                i += 1
+                continue
+
+            # Comment before module/imports
+            if stripped.startswith("--"):
+                if not seen_module:
+                    leading_comments.append(line.rstrip("\r\n"))
                 i += 1
                 continue
 
             # Module declaration (possibly multi-line until 'where')
             if MODULE_START_RE.match(line):
+                seen_module = True
                 while i < n and not re.search(r"\bwhere\b", lines[i]):
                     i += 1
                 i += 1  # skip the line containing 'where'
@@ -104,7 +114,7 @@ def parse_haskell_file(path: Path) -> tuple[list[str], list[str], list[str], str
     while body_lines and body_lines[0].strip() == "":
         body_lines.pop(0)
 
-    return pragmas, lib_imports, ext_imports, "".join(body_lines).rstrip()
+    return leading_comments, pragmas, lib_imports, ext_imports, "".join(body_lines).rstrip()
 
 
 def normalize_import(imp: str) -> str:
@@ -141,7 +151,7 @@ def bundle(main_path: Path) -> str:
         if not lib_file.is_file():
             raise FileNotFoundError(f"Library module not found: {lib_file}")
 
-        pragmas, lib_imps, ext_imps, body = parse_haskell_file(lib_file)
+        _, pragmas, lib_imps, ext_imps, body = parse_haskell_file(lib_file)
         for dep in lib_imps:
             visit_lib(dep)
 
@@ -150,7 +160,7 @@ def bundle(main_path: Path) -> str:
         if body:
             ordered_libs.append((mod_name, body))
 
-    main_pragmas, main_lib_imps, main_ext_imports, main_body = parse_haskell_file(main_path)
+    main_leading_comments, main_pragmas, main_lib_imps, main_ext_imports, main_body = parse_haskell_file(main_path)
     for dep in main_lib_imps:
         visit_lib(dep)
 
@@ -176,8 +186,9 @@ def bundle(main_path: Path) -> str:
             ]
 
     sections: list[str] = []
-    if unique_pragmas:
-        sections.append("\n".join(unique_pragmas))
+    top_lines = [*main_leading_comments, *unique_pragmas]
+    if top_lines:
+        sections.append("\n".join(top_lines))
 
     sections.append("module Main where")
 

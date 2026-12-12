@@ -1,0 +1,9 @@
+kind = "problem"
+service = "atcoder"
+id = "abc086_a"
+url = "https://atcoder.jp/contests/abs/tasks/abc086_a"
+contest_id = "abs"
+title = "ABC086A - Product"
+
+[template_checksums]
+"Main.hs" = "f094f948dd137d0205dd6ae87782611a177efab7db651c5b2b5687e2ace06f14"

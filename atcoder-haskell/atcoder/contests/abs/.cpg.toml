@@ -1,0 +1,71 @@
+kind = "contest"
+service = "atcoder"
+id = "abs"
+url = "https://atcoder.jp/contests/abs"
+title = "AtCoder Beginners Selection"
+
+[[problems]]
+service = "atcoder"
+id = "practice_1"
+url = "https://atcoder.jp/contests/abs/tasks/practice_1"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc086_a"
+url = "https://atcoder.jp/contests/abs/tasks/abc086_a"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc081_a"
+url = "https://atcoder.jp/contests/abs/tasks/abc081_a"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc081_b"
+url = "https://atcoder.jp/contests/abs/tasks/abc081_b"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc087_b"
+url = "https://atcoder.jp/contests/abs/tasks/abc087_b"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc083_b"
+url = "https://atcoder.jp/contests/abs/tasks/abc083_b"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc088_b"
+url = "https://atcoder.jp/contests/abs/tasks/abc088_b"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc085_b"
+url = "https://atcoder.jp/contests/abs/tasks/abc085_b"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "abc085_c"
+url = "https://atcoder.jp/contests/abs/tasks/abc085_c"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "arc065_a"
+url = "https://atcoder.jp/contests/abs/tasks/arc065_a"
+contest_id = "abs"
+
+[[problems]]
+service = "atcoder"
+id = "arc089_a"
+url = "https://atcoder.jp/contests/abs/tasks/arc089_a"
+contest_id = "abs"

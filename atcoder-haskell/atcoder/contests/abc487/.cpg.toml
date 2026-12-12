@@ -1,0 +1,47 @@
+kind = "contest"
+service = "atcoder"
+id = "abc487"
+url = "https://atcoder.jp/contests/abc487"
+title = "AtCoder Beginner Contest 487"
+
+[[problems]]
+service = "atcoder"
+id = "abc487_a"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_a"
+contest_id = "abc487"
+
+[[problems]]
+service = "atcoder"
+id = "abc487_b"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_b"
+contest_id = "abc487"
+
+[[problems]]
+service = "atcoder"
+id = "abc487_c"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_c"
+contest_id = "abc487"
+
+[[problems]]
+service = "atcoder"
+id = "abc487_d"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_d"
+contest_id = "abc487"
+
+[[problems]]
+service = "atcoder"
+id = "abc487_e"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_e"
+contest_id = "abc487"
+
+[[problems]]
+service = "atcoder"
+id = "abc487_f"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_f"
+contest_id = "abc487"
+
+[[problems]]
+service = "atcoder"
+id = "abc487_g"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_g"
+contest_id = "abc487"

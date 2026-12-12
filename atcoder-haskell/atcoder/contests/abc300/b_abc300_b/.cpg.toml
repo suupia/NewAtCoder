@@ -1,0 +1,6 @@
+kind = "problem"
+service = "atcoder"
+id = "abc300_b"
+url = "https://atcoder.jp/contests/abc300/tasks/abc300_b"
+contest_id = "abc300"
+title = "B - Same Map in the RPG World"

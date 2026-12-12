@@ -1,0 +1,9 @@
+kind = "problem"
+service = "atcoder"
+id = "abc487_b"
+url = "https://atcoder.jp/contests/abc487/tasks/abc487_b"
+contest_id = "abc487"
+title = "B - D/vided by 2"
+
+[template_checksums]
+"Main.hs" = "f094f948dd137d0205dd6ae87782611a177efab7db651c5b2b5687e2ace06f14"

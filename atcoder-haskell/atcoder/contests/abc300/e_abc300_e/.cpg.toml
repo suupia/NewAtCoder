@@ -1,0 +1,6 @@
+kind = "problem"
+service = "atcoder"
+id = "abc300_e"
+url = "https://atcoder.jp/contests/abc300/tasks/abc300_e"
+contest_id = "abc300"
+title = "E - Dice Product 3"
